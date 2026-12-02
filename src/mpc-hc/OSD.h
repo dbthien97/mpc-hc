@@ -119,6 +119,7 @@ class COSD : public CWnd
     OSD_TYPE        m_OSDType = OSD_TYPE_NONE;
 
     CString         m_strMessage;
+    CString         m_strTime;
     OSD_MESSAGEPOS     m_nMessagePos = OSD_NOMESSAGE;
     std::list<CString> m_debugMessages;
 
@@ -128,6 +129,7 @@ class COSD : public CWnd
 
     CRect          m_MainWndRectCached;
     CString        m_strMessageCached;
+    CString        m_strTimeCached;
     OSD_MESSAGEPOS m_nMessagePosCached = OSD_NOMESSAGE;
     CString        m_OSD_FontCached;
     int            m_FontSizeCached = 0;
@@ -218,6 +220,7 @@ private:
     void DrawRect(CRect& rect, CBrush* pBrush = nullptr, CPen* pPen = nullptr);
     void InvalidateBitmapOSD();
     void DrawMessage();
+    void DrawTime();
     void DrawDebug();
 
     void Reset();
