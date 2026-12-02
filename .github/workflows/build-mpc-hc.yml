@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: 'Source: original or smart-shuffle (must be based on 2.5.2)'
+        description: 'Source: original, smart-shuffle, or osd (must be based on 2.5.2)'
         type: choice
-        options: [original, smart-shuffle]
+        options: [original, smart-shuffle, osd]
         default: original
 jobs:
   build:
@@ -15,8 +15,8 @@ jobs:
       - name: Checkout MPC-HC 2.5.2
         uses: actions/checkout@v4
         with:
-          repository: ${{ inputs.source == 'smart-shuffle' && github.repository || 'clsid2/mpc-hc' }}
-          ref: ${{ inputs.source == 'smart-shuffle' && 'smart-shuffle' || 'refs/tags/2.5.2' }}
+          repository: ${{ inputs.source == 'original' && 'clsid2/mpc-hc' || github.repository }}
+          ref: ${{ inputs.source == 'original' && 'refs/tags/2.5.2' || inputs.source }}
           submodules: recursive
           fetch-depth: 0
       - name: Setup MSBuild
@@ -86,12 +86,12 @@ jobs:
           if (!(Test-Path $runtime -PathType Leaf)) { throw 'Missing x64 libmingwex.a' }
           $gccLib = (Resolve-Path -LiteralPath $gccLib).Path
           $runtime = (Resolve-Path -LiteralPath $runtime).Path
-          
+
           New-Item -ItemType Directory -Force -Path "lib64" | Out-Null
-          
+
           Write-Host "GCC library: $gccLib"
           Write-Host "MinGW runtime: $runtime"
-          
+
           if (!(Test-Path $gccLib -PathType Leaf)) {
               throw "Missing libgcc.a"
           }
@@ -143,3 +143,4 @@ jobs:
           name: MPC-HC-2.5.2-x64-${{ inputs.source }}
           path: bin/mpc-hc_x64/**
           if-no-files-found: error
+
