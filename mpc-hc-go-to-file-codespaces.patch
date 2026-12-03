@@ -1,8 +1,8 @@
 diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
-index e4e4930..6be79e0 100644
+index ff00ae2..808196d 100644
 --- a/src/mpc-hc/AppSettings.cpp
 +++ b/src/mpc-hc/AppSettings.cpp
-@@ -754,6 +754,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
+@@ -755,6 +755,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
      { ID_EDL_SAVE,                          0, 0,                 IDS_AG_EDL_SAVE },
  
      { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
@@ -95,7 +95,7 @@ index e1d482e..ad65646 100644
 +    std::function<void(unsigned int)> m_onGo;
 +};
 diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
-index 115f6d9..a7c61f1 100644
+index db40e7e..559b127 100644
 --- a/src/mpc-hc/MainFrm.cpp
 +++ b/src/mpc-hc/MainFrm.cpp
 @@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
@@ -155,7 +155,7 @@ index 2dafc54..49a48ab 100644
      afx_msg void OnUpdateNavigateMenu(CCmdUI* pCmdUI);
      afx_msg void OnNavigateJumpTo(UINT nID);
 diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
-index bf2419d..71f4d81 100644
+index b7049a0..485af2c 100644
 --- a/src/mpc-hc/mpc-hc.rc
 +++ b/src/mpc-hc/mpc-hc.rc
 @@ -152,6 +152,16 @@ BEGIN
@@ -175,7 +175,7 @@ index bf2419d..71f4d81 100644
  IDD_OPEN_DLG DIALOGEX 0, 0, 255, 113
  STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
  CAPTION "Open"
-@@ -2940,6 +2950,7 @@ BEGIN
+@@ -2945,6 +2955,7 @@ BEGIN
      IDS_PPAGEADVANCED_CAPTURE_DEINTERLACE 
                              "Insert deinterlace filter (blend) in capture mode"
      IDS_PLAYLIST_TOGGLE_SHUFFLE "Toggle Playlist Shuffle"
@@ -184,7 +184,7 @@ index bf2419d..71f4d81 100644
  END
  
 diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
-index 7f61afc..eeb9f30 100644
+index a6c0cbd..f706144 100644
 --- a/src/mpc-hc/resource.h
 +++ b/src/mpc-hc/resource.h
 @@ -319,6 +319,7 @@
@@ -203,15 +203,15 @@ index 7f61afc..eeb9f30 100644
  #define IDC_COMBO1                      11000
  #define IDC_COMBO2                      11001
  #define IDC_COMBO3                      11002
-@@ -729,6 +731,7 @@
- #define IDC_STATIC_LIBASS               22091
- #define IDC_MODERNSEEKBARHEIGHT         22092
- #define IDC_MODERNSEEKBARHEIGHT_SPIN    22093
-+#define IDC_GOTOFILE_INDEX              22094
+@@ -732,6 +734,7 @@
+ #define IDC_VOLUMEBOOSTSTEP             22094
+ #define IDC_VOLUMEBOOSTSTEP_SPIN        22095
+ #define IDC_VOLUMEBOOSTSTEP_LABEL       22096
++#define IDC_GOTOFILE_INDEX              22097
  #define ID_SUB_DELAY_DOWN               24000
  #define ID_SUB_DELAY_UP                 24001
  #define IDS_MPLAYERC_104                24002
-@@ -1763,6 +1766,7 @@
+@@ -1766,6 +1769,7 @@
  #define IDS_ARS_TIP_ALT_CHECK_FORMAT    57721
  #define IDS_FILTER_RESET_SETTINGS       57722
  #define IDS_AG_DEFAULT                  57723
@@ -219,12 +219,12 @@ index 7f61afc..eeb9f30 100644
  
  // Next default values for new objects
  // 
-@@ -1770,7 +1774,7 @@
+@@ -1773,7 +1777,7 @@
  #ifndef APSTUDIO_READONLY_SYMBOLS
  #define _APS_NEXT_RESOURCE_VALUE        20076
  #define _APS_NEXT_COMMAND_VALUE         33462
--#define _APS_NEXT_CONTROL_VALUE         22094
-+#define _APS_NEXT_CONTROL_VALUE         22095
+-#define _APS_NEXT_CONTROL_VALUE         22097
++#define _APS_NEXT_CONTROL_VALUE         22098
  #define _APS_NEXT_SYMED_VALUE           24052
  #endif
  #endif
