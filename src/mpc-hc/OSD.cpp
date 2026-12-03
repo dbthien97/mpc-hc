@@ -477,13 +477,20 @@ void COSD::DrawMessage()
         m_MemDC.DrawText(m_strMessage, &rectText, DT_CALCRECT | DT_NOPREFIX);
         rectText.InflateRect(20, 10);
         switch (m_nMessagePos) {
-            case OSD_TOPLEFT :
-                rectMessages = CRect(10, 10, std::min((rectText.right + 10), (m_rectWnd.right - 10)), (rectText.bottom + 12));
+            case OSD_TOPLEFT : {
+                const int bottom = m_rectWnd.bottom - (m_bSeekBarVisible ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
+                const int height = rectText.bottom + 2;
+                rectMessages = CRect(10, bottom - height, std::min((rectText.right + 10), (m_rectWnd.right - 10)), bottom);
                 break;
+            }
             case OSD_TOPRIGHT :
             default :
                 rectMessages = CRect(std::max(10L, m_rectWnd.right - rectText.Width() + 10), 10, m_rectWnd.right - 10, rectText.bottom + 12);
                 break;
+        }
+
+        if (rectMessages.top < 10 || rectMessages.Width() <= 0) {
+            return;
         }
 
         //m_MemDC.BeginPath();
@@ -529,12 +536,11 @@ void COSD::DrawTime()
     m_MemDC.DrawText(m_strTime, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     const int width = textRect.Width() + 20;
     const int height = textRect.Height() + 20;
-    const int bottom = m_rectWnd.bottom - (m_bSeekBarVisible ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
-    if (width > m_rectWnd.Width() - 20 || bottom - height < 10) {
+    if (width > m_rectWnd.Width() - 20 || height > m_rectWnd.Height() - 20) {
         return;
     }
 
-    CRect box(10, bottom - height, 10 + width, bottom);
+    CRect box(10, 10, 10 + width, 10 + height);
     SimpleFill(&m_MemDC, &box);
     box.DeflateRect(10, 5);
     m_MemDC.SetTextColor(m_colors[OSD_TEXT]);
@@ -1114,7 +1120,8 @@ void COSD::DrawWnd()
         const int height = textRect.Height() + 12;
         if (width > 0 && height < canvas.Height() - 20) {
             const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
-            CRect box(left, 10, left + width, 10 + height);
+            const int top = m_nMessagePos == OSD_TOPLEFT ? canvas.bottom - height - 10 : 10;
+            CRect box(left, top, left + width, top + height);
             GradientFill(&mdc, &box);
             box.DeflateRect(10, 5);
             mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -1126,9 +1133,8 @@ void COSD::DrawWnd()
         mdc.DrawText(m_strTime, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
         const int width = textRect.Width() + 20;
         const int height = textRect.Height() + 20;
-        const int bottom = canvas.bottom - 10;
-        if (width <= canvas.Width() - 20 && bottom - height >= 10) {
-            CRect box(10, bottom - height, 10 + width, bottom);
+        if (width <= canvas.Width() - 20 && height <= canvas.Height() - 20) {
+            CRect box(10, 10, 10 + width, 10 + height);
             GradientFill(&mdc, &box);
             box.DeflateRect(10, 5);
             mdc.DrawText(m_strTime, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
