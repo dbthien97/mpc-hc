@@ -126,6 +126,7 @@
 #define IDS_RS_MUTE                         _T("Mute")
 #define IDS_RS_BALANCE                      _T("Balance")
 #define IDS_RS_VOLUMESTEP                   _T("VolumeStep")
+#define IDS_RS_VOLUMEBOOSTSTEP              _T("VolumeBoostStep")
 
 // AudioSwitcher
 #define IDS_RS_ENABLEAUDIOSWITCHER          _T("EnableAudioSwitcher")

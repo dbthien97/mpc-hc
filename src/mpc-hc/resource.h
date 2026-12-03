@@ -729,6 +729,9 @@
 #define IDC_STATIC_LIBASS               22091
 #define IDC_MODERNSEEKBARHEIGHT         22092
 #define IDC_MODERNSEEKBARHEIGHT_SPIN    22093
+#define IDC_VOLUMEBOOSTSTEP             22094
+#define IDC_VOLUMEBOOSTSTEP_SPIN        22095
+#define IDC_VOLUMEBOOSTSTEP_LABEL       22096
 #define ID_SUB_DELAY_DOWN               24000
 #define ID_SUB_DELAY_UP                 24001
 #define IDS_MPLAYERC_104                24002
@@ -1770,7 +1773,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        20076
 #define _APS_NEXT_COMMAND_VALUE         33462
-#define _APS_NEXT_CONTROL_VALUE         22094
+#define _APS_NEXT_CONTROL_VALUE         22097
 #define _APS_NEXT_SYMED_VALUE           24052
 #endif
 #endif

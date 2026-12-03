@@ -318,11 +318,16 @@ BEGIN
     EDITTEXT        IDC_EDIT3,228,184,113,13,ES_AUTOHSCROLL
     CONTROL         "Allow overriding external splitter choice",IDC_CHECK4,
                     "Button",BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,170,202,170,18
-    GROUPBOX        "Open settings",IDC_STATIC,6,228,343,55
+    GROUPBOX        "Open settings",IDC_STATIC,6,228,176,55
     CONTROL         "Use worker thread to construct the filter graph",IDC_CHECK7,
-                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,240,331,8
-    CONTROL         "Report pins which fail to render",IDC_CHECK6,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,254,331,8
-    CONTROL         "Auto-load audio files",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,269,331,8
+                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,240,164,8
+    CONTROL         "Report pins which fail to render",IDC_CHECK6,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,254,164,8
+    CONTROL         "Auto-load audio files",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,269,164,8
+    GROUPBOX        "",IDC_STATIC,188,228,161,55
+    LTEXT           "Volume boost step:",IDC_VOLUMEBOOSTSTEP_LABEL,194,241,90,8
+    EDITTEXT        IDC_VOLUMEBOOSTSTEP,288,237,42,14,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "",IDC_VOLUMEBOOSTSTEP_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,318,237,13,14
+    LTEXT           "%",IDC_STATIC,334,241,10,8
 END
 
 IDD_PPAGESUBTITLES DIALOGEX 0, 0, 355, 289

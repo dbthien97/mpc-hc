@@ -112,6 +112,7 @@ CAppSettings::CAppSettings()
     , fBlockVSFilter(true)
     , bBlockRDP(false)
     , nVolumeStep(5)
+    , nVolumeBoostStep(5)
     , nSpeedStep(0)
     , nDefaultToolbarSize(24)
     , eAfterPlayback(AfterPlayback::DO_NOTHING)
@@ -929,6 +930,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUME, nVolume);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_BALANCE, nBalance);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMESTEP, nVolumeStep);
+    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMEBOOSTSTEP, nVolumeBoostStep);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SPEEDSTEP, nSpeedStep);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_MUTE, fMute);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_LOOPNUM, nLoops);
@@ -1633,6 +1635,7 @@ void CAppSettings::LoadSettings()
     iDSVideoRendererType = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_DSVIDEORENDERERTYPE,
                                                IsVideoRendererAvailable(VIDRNDT_DS_EVR_CUSTOM) ? VIDRNDT_DS_EVR_CUSTOM : VIDRNDT_DS_VMR9RENDERLESS);
     nVolumeStep = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMESTEP, 5);
+    nVolumeBoostStep = std::clamp(pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMEBOOSTSTEP, 5), 1u, 100u);
     nSpeedStep = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SPEEDSTEP, 0);
     if (nSpeedStep > 75) {
         nSpeedStep = 75;

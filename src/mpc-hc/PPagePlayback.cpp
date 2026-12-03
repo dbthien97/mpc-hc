@@ -35,6 +35,7 @@ CPPagePlayback::CPPagePlayback()
     , m_nVolume(0)
     , m_nBalance(0)
     , m_nVolumeStep(0)
+    , m_nVolumeBoostStep(0)
     , m_nSpeedStep(0)
     , m_iLoopForever(0)
     , m_iLoopMode(0)
@@ -80,9 +81,11 @@ void CPPagePlayback::DoDataExchange(CDataExchange* pDX)
     DDX_Text(pDX, IDC_EDIT3, m_audiosLanguageOrder);
     DDX_Check(pDX, IDC_CHECK4, m_fAllowOverridingExternalSplitterChoice);
     DDX_Text(pDX, IDC_VOLUMESTEP, m_nVolumeStep);
+    DDX_Text(pDX, IDC_VOLUMEBOOSTSTEP, m_nVolumeBoostStep);
     DDX_Text(pDX, IDC_EDIT4, m_nAutoFitFactorMin);
     DDX_Text(pDX, IDC_EDIT5, m_nAutoFitFactorMax);
     DDX_Control(pDX, IDC_VOLUMESTEP_SPIN, m_VolumeStepCtrl);
+    DDX_Control(pDX, IDC_VOLUMEBOOSTSTEP_SPIN, m_VolumeBoostStepCtrl);
     DDX_Control(pDX, IDC_SPEEDSTEP_SPIN, m_SpeedStepCtrl);
     DDX_Control(pDX, IDC_SPIN1, m_AutoFitFactorMinCtrl);
     DDX_Control(pDX, IDC_SPIN2, m_AutoFitFactorMaxCtrl);
@@ -95,6 +98,7 @@ BEGIN_MESSAGE_MAP(CPPagePlayback, CMPCThemePPageBase)
     ON_CONTROL_RANGE(BN_CLICKED, IDC_RADIO1, IDC_RADIO2, OnBnClickedRadio12)
     ON_EN_CHANGE(IDC_EDIT4, OnChangeFitFactorMin)
     ON_EN_CHANGE(IDC_EDIT5, OnChangeFitFactorMax)
+    ON_EN_CHANGE(IDC_VOLUMEBOOSTSTEP, OnChangeVolumeBoostStep)
     ON_UPDATE_COMMAND_UI(IDC_EDIT1, OnUpdateLoopNum)
     ON_UPDATE_COMMAND_UI(IDC_STATIC1, OnUpdateLoopNum)
     ON_UPDATE_COMMAND_UI(IDC_COMBO1, OnUpdateAutoZoomCombo)
@@ -124,6 +128,8 @@ BOOL CPPagePlayback::OnInitDialog()
     m_nBalance = s.nBalance;
     m_nVolumeStep = s.nVolumeStep;
     m_VolumeStepCtrl.SetRange32(1, 25);
+    m_nVolumeBoostStep = s.nVolumeBoostStep;
+    m_VolumeBoostStepCtrl.SetRange32(1, 25);
     m_nSpeedStep = s.nSpeedStep;
     m_SpeedStepCtrl.SetPos32(m_nSpeedStep);
     m_SpeedStepCtrl.SetRange32(0, 75);
@@ -199,6 +205,7 @@ BOOL CPPagePlayback::OnApply()
     s.nVolume = m_oldVolume = m_nVolume;
     s.nBalance = m_nBalance;
     s.nVolumeStep = std::min(std::max(m_nVolumeStep, 1), 100);
+    s.nVolumeBoostStep = std::min(std::max(m_nVolumeBoostStep, 1), 100);
     s.nSpeedStep = m_nSpeedStep;
     s.fLoopForever = !!m_iLoopForever;
     s.eLoopMode = static_cast<CAppSettings::LoopMode>(m_iLoopMode);
@@ -359,8 +366,15 @@ void CPPagePlayback::OnChangeFitFactorMax() {
     }
 }
 
+void CPPagePlayback::OnChangeVolumeBoostStep() {
+    if (m_bInitDialogComplete) {
+        SetModified();
+    }
+}
+
 void CPPagePlayback::AdjustDynamicWidgets() {
     AdjustDynamicWidgetPair(this, IDC_STATIC5, IDC_VOLUMESTEP);
+    AdjustDynamicWidgetPair(this, IDC_VOLUMEBOOSTSTEP_LABEL, IDC_VOLUMEBOOSTSTEP);
     AdjustDynamicWidgetPair(this, IDC_STATIC6, IDC_SPEEDSTEP);
     AdjustDynamicWidgetPair(this, IDC_STATIC7, IDC_COMBO3);
     AdjustDynamicWidgetPair(this, IDC_CHECK5, IDC_COMBO1);

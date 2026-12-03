@@ -688,6 +688,7 @@ public:
     bool            fBlockVSFilter;
     bool            bBlockRDP;
     UINT            nVolumeStep;
+    UINT            nVolumeBoostStep;
     UINT            nSpeedStep;
     int             nDefaultToolbarSize;
     bool            bSaveImagePosition;

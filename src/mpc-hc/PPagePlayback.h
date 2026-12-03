@@ -46,6 +46,8 @@ public:
     int m_nBalance;
     int m_nVolumeStep;
     CMPCThemeSpinButtonCtrl m_VolumeStepCtrl;
+    int m_nVolumeBoostStep;
+    CMPCThemeSpinButtonCtrl m_VolumeBoostStepCtrl;
     int m_nSpeedStep;
     CMPCThemeSpinButtonCtrl m_SpeedStepCtrl;
     int m_iLoopForever;
@@ -92,5 +94,6 @@ public:
     virtual void OnCancel();
     afx_msg void OnChangeFitFactorMin();
     afx_msg void OnChangeFitFactorMax();
+    afx_msg void OnChangeVolumeBoostStep();
     void AdjustDynamicWidgets();
 };

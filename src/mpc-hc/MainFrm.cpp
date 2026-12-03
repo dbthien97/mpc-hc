@@ -10076,14 +10076,14 @@ void CMainFrame::OnPlayVolumeBoost(UINT nID)
 
     switch (nID) {
         case ID_VOLUME_BOOST_INC:
-            s.nAudioBoost += s.nVolumeStep;
+            s.nAudioBoost += s.nVolumeBoostStep;
             if (s.nAudioBoost > 300) {
                 s.nAudioBoost = 300;
             }
             break;
         case ID_VOLUME_BOOST_DEC:
-            if (s.nAudioBoost > s.nVolumeStep) {
-                s.nAudioBoost -= s.nVolumeStep;
+            if (s.nAudioBoost > s.nVolumeBoostStep) {
+                s.nAudioBoost -= s.nVolumeBoostStep;
             } else {
                 s.nAudioBoost = 0;
             }
