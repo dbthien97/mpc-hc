@@ -1,0 +1,31 @@
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index 0c43888..bd584eb 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -876,6 +876,10 @@ void COSD::DisplayTime(CStringW strTime) {
+ }
+ 
+ void COSD::ClearTime() {
++    if (m_pMVTO) {
++        m_pMVTO->OsdClearMessage();
++        return;
++    }
+     if (m_strTime.IsEmpty()) {
+         return;
+     }
+diff --git a/src/mpc-hc/PPageTheme.cpp b/src/mpc-hc/PPageTheme.cpp
+index 30b2ab1..2a1ccc6 100644
+--- a/src/mpc-hc/PPageTheme.cpp
++++ b/src/mpc-hc/PPageTheme.cpp
+@@ -314,6 +314,11 @@ BOOL CPPageTheme::OnApply()
+     }
+ 
+     s.fShowOSD = m_fShowOSD;
++    if (s.fShowCurrentTimeInOSD != !!m_fShowCurrentTimeInOSD) {
++        if (CMainFrame* pMainFrame = AfxGetMainFrame()) {
++            pMainFrame->OnViewOSDDisplayTime();
++        }
++    }
+     s.fShowCurrentTimeInOSD = m_fShowCurrentTimeInOSD;
+     s.bShowVideoInfoInStatusbar = m_bShowVideoInfoInStatusbar;
+     s.bShowAudioFormatInStatusbar = m_bShowAudioFormatInStatusbar;
