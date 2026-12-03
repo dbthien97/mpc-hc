@@ -18280,7 +18280,11 @@ void CMainFrame::DoSeekTo(REFERENCE_TIME rtPos, bool bShowOSD /*= true*/)
         m_wndStatusBar.SetStatusTimer(rtPos, stop, IsSubresyncBarVisible(), GetTimeFormat());
 
         if (bShowOSD) {
-            m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 1500);
+            if (AfxGetAppSettings().fShowCurrentTimeInOSD) {
+                m_OSD.DisplayTime(m_wndStatusBar.GetStatusTimer());
+            } else {
+                m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 1500);
+            }
         }
     }
 
@@ -20110,7 +20114,11 @@ void CMainFrame::ProcessAPICommand(COPYDATASTRUCT* pCDS)
                 SeekTo(rtPos);
             }
             // show current position overridden by play command
-            m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 2000);
+            if (AfxGetAppSettings().fShowCurrentTimeInOSD) {
+                m_OSD.DisplayTime(m_wndStatusBar.GetStatusTimer());
+            } else {
+                m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 2000);
+            }
             break;
         case CMD_SETAUDIODELAY:
             rtPos = (REFERENCE_TIME)_wtol((LPCWSTR)pCDS->lpData) * 10000;
@@ -20603,7 +20611,11 @@ void CMainFrame::JumpOfNSeconds(int nSeconds)
             if (!m_fAudioOnly) {
                 SendMessage(WM_COMMAND, ID_PLAY_PLAY);
                 // show current position overridden by play command
-                m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 2000);
+                if (AfxGetAppSettings().fShowCurrentTimeInOSD) {
+                    m_OSD.DisplayTime(m_wndStatusBar.GetStatusTimer());
+                } else {
+                    m_OSD.DisplayMessage(OSD_TOPLEFT, m_wndStatusBar.GetStatusTimer(), 2000);
+                }
             }
         }
     }
