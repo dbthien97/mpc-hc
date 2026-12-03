@@ -1,0 +1,230 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index e4e4930..6be79e0 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -754,6 +754,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
+     { ID_EDL_SAVE,                          0, 0,                 IDS_AG_EDL_SAVE },
+ 
+     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
++    { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
+     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
+ };
+ 
+diff --git a/src/mpc-hc/GoToDlg.cpp b/src/mpc-hc/GoToDlg.cpp
+index 65cf102..027e184 100644
+--- a/src/mpc-hc/GoToDlg.cpp
++++ b/src/mpc-hc/GoToDlg.cpp
+@@ -24,6 +24,8 @@
+ #include "GoToDlg.h"
+ #include "SettingsDefines.h"
+ #include <cmath>
++#include <limits>
++#include <utility>
+ 
+ // CGoToDlg dialog
+ 
+@@ -193,3 +195,38 @@ BOOL CGoToDlg::PreTranslateMessage(MSG* pMsg)
+ 
+     return __super::PreTranslateMessage(pMsg);
+ }
++
++CGoToFileDlg::CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent)
++    : CMPCThemeDialog(IDD, pParent)
++    , m_onGo(std::move(onGo))
++{
++}
++
++BOOL CGoToFileDlg::OnInitDialog()
++{
++    __super::OnInitDialog();
++    GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
++    return FALSE;
++}
++
++void CGoToFileDlg::OnOK()
++{
++    CString text;
++    GetDlgItemText(IDC_GOTOFILE_INDEX, text);
++    if (text.IsEmpty()) {
++        return;
++    }
++
++    unsigned int index = 0;
++    for (int i = 0; i < text.GetLength(); ++i) {
++        const auto digitChar = text[i];
++        if (digitChar < _T('0') || digitChar > _T('9')) {
++            return;
++        }
++        const unsigned int digit = digitChar - _T('0');
++        const unsigned int maximum = std::numeric_limits<unsigned int>::max();
++        index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
++    }
++
++    m_onGo(index);
++}
+diff --git a/src/mpc-hc/GoToDlg.h b/src/mpc-hc/GoToDlg.h
+index e1d482e..ad65646 100644
+--- a/src/mpc-hc/GoToDlg.h
++++ b/src/mpc-hc/GoToDlg.h
+@@ -27,6 +27,7 @@
+ #include "CMPCThemeDialog.h"
+ #include "CMPCThemeEdit.h"
+ #include "CMPCThemeMaskedEdit.h"
++#include <functional>
+ 
+ 
+ // CGoToDlg dialog
+@@ -65,3 +66,19 @@ public:
+     afx_msg void OnParseFrameCode();
+     virtual void OnOK();
+ };
++
++// Jumps to a one-based position in the current playlist without closing the dialog.
++class CGoToFileDlg : public CMPCThemeDialog
++{
++public:
++    explicit CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent = nullptr);
++
++    enum { IDD = IDD_GOTO_FILE_DLG };
++
++protected:
++    BOOL OnInitDialog() override;
++    void OnOK() override;
++
++private:
++    std::function<void(unsigned int)> m_onGo;
++};
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 115f6d9..a7c61f1 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+     ON_COMMAND(ID_VIEW_PLAYLIST, OnViewPlaylist)
+     ON_UPDATE_COMMAND_UI(ID_VIEW_PLAYLIST, OnUpdateViewPlaylist)
+     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
++    ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
++    ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
+     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
+     ON_COMMAND(ID_EDL_IN, OnEDLIn)
+     ON_UPDATE_COMMAND_UI(ID_EDL_IN, OnUpdateEDLIn)
+@@ -10728,6 +10730,33 @@ void CMainFrame::OnUpdateNavigateGoto(CCmdUI* pCmdUI)
+     pCmdUI->Enable(fEnable);
+ }
+ 
++void CMainFrame::OnPlaylistGotoFile()
++{
++    if (m_wndPlaylistBar.GetCount() == 0 || IsD3DFullScreenMode()) {
++        return;
++    }
++
++    CGoToFileDlg dlg([this](unsigned int index) {
++        const INT_PTR count = m_wndPlaylistBar.GetCount();
++        if (count == 0) {
++            return;
++        }
++
++        const int target = index == 0 || index > count
++            ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
++        if (target != m_wndPlaylistBar.GetSelIdx()) {
++            m_wndPlaylistBar.SetSelIdx(target);
++            OpenCurPlaylistItem();
++        }
++    }, this);
++    dlg.DoModal();
++}
++
++void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)
++{
++    pCmdUI->Enable(m_wndPlaylistBar.GetCount() > 0 && !IsD3DFullScreenMode());
++}
++
+ void CMainFrame::OnNavigateMenu(UINT nID)
+ {
+     nID -= ID_NAVIGATE_TITLEMENU;
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index 2dafc54..49a48ab 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -1168,6 +1168,8 @@ public:
+     afx_msg void OnUpdateNavigateSkipFile(CCmdUI* pCmdUI);
+     afx_msg void OnNavigateGoto();
+     afx_msg void OnUpdateNavigateGoto(CCmdUI* pCmdUI);
++    afx_msg void OnPlaylistGotoFile();
++    afx_msg void OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI);
+     afx_msg void OnNavigateMenu(UINT nID);
+     afx_msg void OnUpdateNavigateMenu(CCmdUI* pCmdUI);
+     afx_msg void OnNavigateJumpTo(UINT nID);
+diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
+index bf2419d..71f4d81 100644
+--- a/src/mpc-hc/mpc-hc.rc
++++ b/src/mpc-hc/mpc-hc.rc
+@@ -152,6 +152,16 @@ BEGIN
+     DEFPUSHBUTTON   "Go!",IDC_OK2,131,96,50,14
+ END
+ 
++IDD_GOTO_FILE_DLG DIALOGEX 0, 0, 88, 54
++STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
++CAPTION "Go to File"
++FONT 9, "Segoe UI", 400, 0, 0x1
++BEGIN
++    GROUPBOX        "",IDC_STATIC,2,2,84,28
++    EDITTEXT        IDC_GOTOFILE_INDEX,24,10,47,14,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
++    DEFPUSHBUTTON   "Go",IDOK,60,36,26,14
++END
++
+ IDD_OPEN_DLG DIALOGEX 0, 0, 255, 113
+ STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+ CAPTION "Open"
+@@ -2940,6 +2950,7 @@ BEGIN
+     IDS_PPAGEADVANCED_CAPTURE_DEINTERLACE 
+                             "Insert deinterlace filter (blend) in capture mode"
+     IDS_PLAYLIST_TOGGLE_SHUFFLE "Toggle Playlist Shuffle"
++    IDS_PLAYLIST_GOTO_FILE "Go to File"
+     IDS_AUDIOSHIFT_ONOFF    "Toggle Audio Delay"
+ END
+ 
+diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
+index 7f61afc..eeb9f30 100644
+--- a/src/mpc-hc/resource.h
++++ b/src/mpc-hc/resource.h
+@@ -319,6 +319,7 @@
+ #define ID_PLAYLIST_TOGGLE_SHUFFLE      5030
+ #define ID_CMDLINE_SAVE_THUMBNAILS      5031
+ #define ID_MOUSE_ADD_CMD                5032
++#define ID_PLAYLIST_GOTO_FILE           5034
+ #define IDS_FILTER_SETTINGS_CAPTION     7000
+ #define IDD_OPEN_DLG                    10000
+ #define IDD_MEDIATYPES_DLG              10002
+@@ -363,6 +364,7 @@
+ #define IDD_RFS_FILELIST_EXT            10057
+ #define IDD_PPAGEAUDIORENDERER          10058
+ #define IDD_PPAGEMOUSE                  10059
++#define IDD_GOTO_FILE_DLG               10060
+ #define IDC_COMBO1                      11000
+ #define IDC_COMBO2                      11001
+ #define IDC_COMBO3                      11002
+@@ -729,6 +731,7 @@
+ #define IDC_STATIC_LIBASS               22091
+ #define IDC_MODERNSEEKBARHEIGHT         22092
+ #define IDC_MODERNSEEKBARHEIGHT_SPIN    22093
++#define IDC_GOTOFILE_INDEX              22094
+ #define ID_SUB_DELAY_DOWN               24000
+ #define ID_SUB_DELAY_UP                 24001
+ #define IDS_MPLAYERC_104                24002
+@@ -1763,6 +1766,7 @@
+ #define IDS_ARS_TIP_ALT_CHECK_FORMAT    57721
+ #define IDS_FILTER_RESET_SETTINGS       57722
+ #define IDS_AG_DEFAULT                  57723
++#define IDS_PLAYLIST_GOTO_FILE          57724
+ 
+ // Next default values for new objects
+ // 
+@@ -1770,7 +1774,7 @@
+ #ifndef APSTUDIO_READONLY_SYMBOLS
+ #define _APS_NEXT_RESOURCE_VALUE        20076
+ #define _APS_NEXT_COMMAND_VALUE         33462
+-#define _APS_NEXT_CONTROL_VALUE         22094
++#define _APS_NEXT_CONTROL_VALUE         22095
+ #define _APS_NEXT_SYMED_VALUE           24052
+ #endif
+ #endif
