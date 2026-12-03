@@ -1,0 +1,28 @@
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 49870eb..115f6d9 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -7877,6 +7877,9 @@ void CMainFrame::OnPlaylistToggleShuffle() {
+     CAppSettings& s = AfxGetAppSettings();
+     s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
+     m_wndPlaylistBar.m_pl.SetShuffle(s.bShufflePlaylistItems);
++
++    m_OSD.DisplayMessage(OSD_TOPLEFT,
++                         s.bShufflePlaylistItems ? L"Shuffle: On" : L"Shuffle: Off", 2500);
+ }
+ 
+ void CMainFrame::OnViewEditListEditor()
+diff --git a/src/mpc-hc/PlayerPlaylistBar.cpp b/src/mpc-hc/PlayerPlaylistBar.cpp
+index d2eaa08..db67075 100644
+--- a/src/mpc-hc/PlayerPlaylistBar.cpp
++++ b/src/mpc-hc/PlayerPlaylistBar.cpp
+@@ -2624,8 +2624,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
+         }
+         break;
+         case M_SHUFFLE:
+-            s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
+-            m_pl.SetShuffle(s.bShufflePlaylistItems);
++            m_pMainFrame->SendMessage(WM_COMMAND, ID_PLAYLIST_TOGGLE_SHUFFLE);
+             break;
+         case M_HIDEFULLSCREEN:
+             s.bHidePlaylistFullScreen = !s.bHidePlaylistFullScreen;
