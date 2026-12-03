@@ -529,7 +529,7 @@ void COSD::DrawTime()
     m_MemDC.DrawText(m_strTime, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     const int width = textRect.Width() + 20;
     const int height = textRect.Height() + 20;
-    const int bottom = m_rectWnd.bottom - (m_bShowSeekBar ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
+    const int bottom = m_rectWnd.bottom - (m_bSeekBarVisible ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
     if (width > m_rectWnd.Width() - 20 || bottom - height < 10) {
         return;
     }
@@ -1126,7 +1126,7 @@ void COSD::DrawWnd()
         mdc.DrawText(m_strTime, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
         const int width = textRect.Width() + 20;
         const int height = textRect.Height() + 20;
-        const int bottom = canvas.bottom - m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) - 10;
+        const int bottom = canvas.bottom - 10;
         if (width <= canvas.Width() - 20 && bottom - height >= 10) {
             CRect box(10, bottom - height, 10 + width, bottom);
             GradientFill(&mdc, &box);
