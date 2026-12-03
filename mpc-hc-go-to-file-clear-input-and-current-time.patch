@@ -1,0 +1,103 @@
+diff --git a/src/mpc-hc/GoToDlg.cpp b/src/mpc-hc/GoToDlg.cpp
+index 027e184..c60dc1e 100644
+--- a/src/mpc-hc/GoToDlg.cpp
++++ b/src/mpc-hc/GoToDlg.cpp
+@@ -196,7 +196,7 @@ BOOL CGoToDlg::PreTranslateMessage(MSG* pMsg)
+     return __super::PreTranslateMessage(pMsg);
+ }
+ 
+-CGoToFileDlg::CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent)
++CGoToFileDlg::CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent)
+     : CMPCThemeDialog(IDD, pParent)
+     , m_onGo(std::move(onGo))
+ {
+@@ -228,5 +228,8 @@ void CGoToFileDlg::OnOK()
+         index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
+     }
+ 
+-    m_onGo(index);
++    if (m_onGo(index)) {
++        SetDlgItemText(IDC_GOTOFILE_INDEX, _T(""));
++        GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
++    }
+ }
+diff --git a/src/mpc-hc/GoToDlg.h b/src/mpc-hc/GoToDlg.h
+index ad65646..607f025 100644
+--- a/src/mpc-hc/GoToDlg.h
++++ b/src/mpc-hc/GoToDlg.h
+@@ -71,7 +71,7 @@ public:
+ class CGoToFileDlg : public CMPCThemeDialog
+ {
+ public:
+-    explicit CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent = nullptr);
++    explicit CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent = nullptr);
+ 
+     enum { IDD = IDD_GOTO_FILE_DLG };
+ 
+@@ -80,5 +80,5 @@ protected:
+     void OnOK() override;
+ 
+ private:
+-    std::function<void(unsigned int)> m_onGo;
++    std::function<bool(unsigned int)> m_onGo;
+ };
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 559b127..69655fe 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -10739,15 +10739,20 @@ void CMainFrame::OnPlaylistGotoFile()
+     CGoToFileDlg dlg([this](unsigned int index) {
+         const INT_PTR count = m_wndPlaylistBar.GetCount();
+         if (count == 0) {
+-            return;
++            return false;
+         }
+ 
+         const int target = index == 0 || index > count
+             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
+-        if (target != m_wndPlaylistBar.GetSelIdx()) {
+-            m_wndPlaylistBar.SetSelIdx(target);
+-            OpenCurPlaylistItem();
++        if (target == m_wndPlaylistBar.GetSelIdx()) {
++            return false;
+         }
++        m_wndPlaylistBar.SetSelIdx(target);
++        if (m_wndPlaylistBar.GetSelIdx() != target) {
++            return false;
++        }
++        OpenCurPlaylistItem();
++        return true;
+     }, this);
+     dlg.DoModal();
+ }
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index 0c43888..bd584eb 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -876,6 +876,10 @@ void COSD::DisplayTime(CStringW strTime) {
+ }
+ 
+ void COSD::ClearTime() {
++    if (m_pMVTO) {
++        m_pMVTO->OsdClearMessage();
++        return;
++    }
+     if (m_strTime.IsEmpty()) {
+         return;
+     }
+diff --git a/src/mpc-hc/PPageTheme.cpp b/src/mpc-hc/PPageTheme.cpp
+index 30b2ab1..2a1ccc6 100644
+--- a/src/mpc-hc/PPageTheme.cpp
++++ b/src/mpc-hc/PPageTheme.cpp
+@@ -314,6 +314,11 @@ BOOL CPPageTheme::OnApply()
+     }
+ 
+     s.fShowOSD = m_fShowOSD;
++    if (s.fShowCurrentTimeInOSD != !!m_fShowCurrentTimeInOSD) {
++        if (CMainFrame* pMainFrame = AfxGetMainFrame()) {
++            pMainFrame->OnViewOSDDisplayTime();
++        }
++    }
+     s.fShowCurrentTimeInOSD = m_fShowCurrentTimeInOSD;
+     s.bShowVideoInfoInStatusbar = m_bShowVideoInfoInStatusbar;
+     s.bShowAudioFormatInStatusbar = m_bShowAudioFormatInStatusbar;
