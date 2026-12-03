@@ -1168,6 +1168,8 @@ public:
     afx_msg void OnUpdateNavigateSkipFile(CCmdUI* pCmdUI);
     afx_msg void OnNavigateGoto();
     afx_msg void OnUpdateNavigateGoto(CCmdUI* pCmdUI);
+    afx_msg void OnPlaylistGotoFile();
+    afx_msg void OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI);
     afx_msg void OnNavigateMenu(UINT nID);
     afx_msg void OnUpdateNavigateMenu(CCmdUI* pCmdUI);
     afx_msg void OnNavigateJumpTo(UINT nID);

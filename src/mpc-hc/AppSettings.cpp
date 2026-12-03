@@ -755,6 +755,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
     { ID_EDL_SAVE,                          0, 0,                 IDS_AG_EDL_SAVE },
 
     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
+    { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
 };
 

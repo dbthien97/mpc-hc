@@ -24,6 +24,8 @@
 #include "GoToDlg.h"
 #include "SettingsDefines.h"
 #include <cmath>
+#include <limits>
+#include <utility>
 
 // CGoToDlg dialog
 
@@ -192,4 +194,39 @@ BOOL CGoToDlg::PreTranslateMessage(MSG* pMsg)
     }
 
     return __super::PreTranslateMessage(pMsg);
+}
+
+CGoToFileDlg::CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent)
+    : CMPCThemeDialog(IDD, pParent)
+    , m_onGo(std::move(onGo))
+{
+}
+
+BOOL CGoToFileDlg::OnInitDialog()
+{
+    __super::OnInitDialog();
+    GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+    return FALSE;
+}
+
+void CGoToFileDlg::OnOK()
+{
+    CString text;
+    GetDlgItemText(IDC_GOTOFILE_INDEX, text);
+    if (text.IsEmpty()) {
+        return;
+    }
+
+    unsigned int index = 0;
+    for (int i = 0; i < text.GetLength(); ++i) {
+        const auto digitChar = text[i];
+        if (digitChar < _T('0') || digitChar > _T('9')) {
+            return;
+        }
+        const unsigned int digit = digitChar - _T('0');
+        const unsigned int maximum = std::numeric_limits<unsigned int>::max();
+        index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
+    }
+
+    m_onGo(index);
 }

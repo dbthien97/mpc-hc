@@ -319,6 +319,7 @@
 #define ID_PLAYLIST_TOGGLE_SHUFFLE      5030
 #define ID_CMDLINE_SAVE_THUMBNAILS      5031
 #define ID_MOUSE_ADD_CMD                5032
+#define ID_PLAYLIST_GOTO_FILE           5034
 #define IDS_FILTER_SETTINGS_CAPTION     7000
 #define IDD_OPEN_DLG                    10000
 #define IDD_MEDIATYPES_DLG              10002
@@ -363,6 +364,7 @@
 #define IDD_RFS_FILELIST_EXT            10057
 #define IDD_PPAGEAUDIORENDERER          10058
 #define IDD_PPAGEMOUSE                  10059
+#define IDD_GOTO_FILE_DLG               10060
 #define IDC_COMBO1                      11000
 #define IDC_COMBO2                      11001
 #define IDC_COMBO3                      11002
@@ -732,6 +734,7 @@
 #define IDC_VOLUMEBOOSTSTEP             22094
 #define IDC_VOLUMEBOOSTSTEP_SPIN        22095
 #define IDC_VOLUMEBOOSTSTEP_LABEL       22096
+#define IDC_GOTOFILE_INDEX              22097
 #define ID_SUB_DELAY_DOWN               24000
 #define ID_SUB_DELAY_UP                 24001
 #define IDS_MPLAYERC_104                24002
@@ -1766,6 +1769,7 @@
 #define IDS_ARS_TIP_ALT_CHECK_FORMAT    57721
 #define IDS_FILTER_RESET_SETTINGS       57722
 #define IDS_AG_DEFAULT                  57723
+#define IDS_PLAYLIST_GOTO_FILE          57724
 
 // Next default values for new objects
 // 
@@ -1773,7 +1777,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE        20076
 #define _APS_NEXT_COMMAND_VALUE         33462
-#define _APS_NEXT_CONTROL_VALUE         22097
+#define _APS_NEXT_CONTROL_VALUE         22098
 #define _APS_NEXT_SYMED_VALUE           24052
 #endif
 #endif

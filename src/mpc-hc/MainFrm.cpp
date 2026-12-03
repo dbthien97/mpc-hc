@@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
     ON_COMMAND(ID_VIEW_PLAYLIST, OnViewPlaylist)
     ON_UPDATE_COMMAND_UI(ID_VIEW_PLAYLIST, OnUpdateViewPlaylist)
     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
+    ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
+    ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
     ON_COMMAND(ID_EDL_IN, OnEDLIn)
     ON_UPDATE_COMMAND_UI(ID_EDL_IN, OnUpdateEDLIn)
@@ -10726,6 +10728,33 @@ void CMainFrame::OnUpdateNavigateGoto(CCmdUI* pCmdUI)
     }
 
     pCmdUI->Enable(fEnable);
+}
+
+void CMainFrame::OnPlaylistGotoFile()
+{
+    if (m_wndPlaylistBar.GetCount() == 0 || IsD3DFullScreenMode()) {
+        return;
+    }
+
+    CGoToFileDlg dlg([this](unsigned int index) {
+        const INT_PTR count = m_wndPlaylistBar.GetCount();
+        if (count == 0) {
+            return;
+        }
+
+        const int target = index == 0 || index > count
+            ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
+        if (target != m_wndPlaylistBar.GetSelIdx()) {
+            m_wndPlaylistBar.SetSelIdx(target);
+            OpenCurPlaylistItem();
+        }
+    }, this);
+    dlg.DoModal();
+}
+
+void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)
+{
+    pCmdUI->Enable(m_wndPlaylistBar.GetCount() > 0 && !IsD3DFullScreenMode());
 }
 
 void CMainFrame::OnNavigateMenu(UINT nID)

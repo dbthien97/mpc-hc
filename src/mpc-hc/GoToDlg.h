@@ -27,6 +27,7 @@
 #include "CMPCThemeDialog.h"
 #include "CMPCThemeEdit.h"
 #include "CMPCThemeMaskedEdit.h"
+#include <functional>
 
 
 // CGoToDlg dialog
@@ -64,4 +65,20 @@ public:
     afx_msg void OnParseTimeCode();
     afx_msg void OnParseFrameCode();
     virtual void OnOK();
+};
+
+// Jumps to a one-based position in the current playlist without closing the dialog.
+class CGoToFileDlg : public CMPCThemeDialog
+{
+public:
+    explicit CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent = nullptr);
+
+    enum { IDD = IDD_GOTO_FILE_DLG };
+
+protected:
+    BOOL OnInitDialog() override;
+    void OnOK() override;
+
+private:
+    std::function<void(unsigned int)> m_onGo;
 };
