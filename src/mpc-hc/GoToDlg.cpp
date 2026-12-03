@@ -196,7 +196,7 @@ BOOL CGoToDlg::PreTranslateMessage(MSG* pMsg)
     return __super::PreTranslateMessage(pMsg);
 }
 
-CGoToFileDlg::CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent)
+CGoToFileDlg::CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent)
     : CMPCThemeDialog(IDD, pParent)
     , m_onGo(std::move(onGo))
 {
@@ -228,5 +228,8 @@ void CGoToFileDlg::OnOK()
         index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
     }
 
-    m_onGo(index);
+    if (m_onGo(index)) {
+        SetDlgItemText(IDC_GOTOFILE_INDEX, _T(""));
+        GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+    }
 }

@@ -10739,15 +10739,20 @@ void CMainFrame::OnPlaylistGotoFile()
     CGoToFileDlg dlg([this](unsigned int index) {
         const INT_PTR count = m_wndPlaylistBar.GetCount();
         if (count == 0) {
-            return;
+            return false;
         }
 
         const int target = index == 0 || index > count
             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
-        if (target != m_wndPlaylistBar.GetSelIdx()) {
-            m_wndPlaylistBar.SetSelIdx(target);
-            OpenCurPlaylistItem();
+        if (target == m_wndPlaylistBar.GetSelIdx()) {
+            return false;
         }
+        m_wndPlaylistBar.SetSelIdx(target);
+        if (m_wndPlaylistBar.GetSelIdx() != target) {
+            return false;
+        }
+        OpenCurPlaylistItem();
+        return true;
     }, this);
     dlg.DoModal();
 }

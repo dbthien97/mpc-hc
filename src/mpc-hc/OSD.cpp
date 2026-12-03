@@ -876,6 +876,10 @@ void COSD::DisplayTime(CStringW strTime) {
 }
 
 void COSD::ClearTime() {
+    if (m_pMVTO) {
+        m_pMVTO->OsdClearMessage();
+        return;
+    }
     if (m_strTime.IsEmpty()) {
         return;
     }

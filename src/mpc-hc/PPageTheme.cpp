@@ -314,6 +314,11 @@ BOOL CPPageTheme::OnApply()
     }
 
     s.fShowOSD = m_fShowOSD;
+    if (s.fShowCurrentTimeInOSD != !!m_fShowCurrentTimeInOSD) {
+        if (CMainFrame* pMainFrame = AfxGetMainFrame()) {
+            pMainFrame->OnViewOSDDisplayTime();
+        }
+    }
     s.fShowCurrentTimeInOSD = m_fShowCurrentTimeInOSD;
     s.bShowVideoInfoInStatusbar = m_bShowVideoInfoInStatusbar;
     s.bShowAudioFormatInStatusbar = m_bShowAudioFormatInStatusbar;

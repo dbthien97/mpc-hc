@@ -71,7 +71,7 @@ public:
 class CGoToFileDlg : public CMPCThemeDialog
 {
 public:
-    explicit CGoToFileDlg(std::function<void(unsigned int)> onGo, CWnd* pParent = nullptr);
+    explicit CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent = nullptr);
 
     enum { IDD = IDD_GOTO_FILE_DLG };
 
@@ -80,5 +80,5 @@ protected:
     void OnOK() override;
 
 private:
-    std::function<void(unsigned int)> m_onGo;
+    std::function<bool(unsigned int)> m_onGo;
 };
