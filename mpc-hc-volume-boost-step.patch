@@ -1,0 +1,207 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index e4e4930..ff00ae2 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -112,6 +112,7 @@ CAppSettings::CAppSettings()
+     , fBlockVSFilter(true)
+     , bBlockRDP(false)
+     , nVolumeStep(5)
++    , nVolumeBoostStep(5)
+     , nSpeedStep(0)
+     , nDefaultToolbarSize(24)
+     , eAfterPlayback(AfterPlayback::DO_NOTHING)
+@@ -929,6 +930,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUME, nVolume);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_BALANCE, nBalance);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMESTEP, nVolumeStep);
++    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMEBOOSTSTEP, nVolumeBoostStep);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SPEEDSTEP, nSpeedStep);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_MUTE, fMute);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_LOOPNUM, nLoops);
+@@ -1633,6 +1635,7 @@ void CAppSettings::LoadSettings()
+     iDSVideoRendererType = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_DSVIDEORENDERERTYPE,
+                                                IsVideoRendererAvailable(VIDRNDT_DS_EVR_CUSTOM) ? VIDRNDT_DS_EVR_CUSTOM : VIDRNDT_DS_VMR9RENDERLESS);
+     nVolumeStep = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMESTEP, 5);
++    nVolumeBoostStep = std::clamp(pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_VOLUMEBOOSTSTEP, 5), 1u, 100u);
+     nSpeedStep = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SPEEDSTEP, 0);
+     if (nSpeedStep > 75) {
+         nSpeedStep = 75;
+diff --git a/src/mpc-hc/AppSettings.h b/src/mpc-hc/AppSettings.h
+index f1190d1..5c54259 100644
+--- a/src/mpc-hc/AppSettings.h
++++ b/src/mpc-hc/AppSettings.h
+@@ -688,6 +688,7 @@ public:
+     bool            fBlockVSFilter;
+     bool            bBlockRDP;
+     UINT            nVolumeStep;
++    UINT            nVolumeBoostStep;
+     UINT            nSpeedStep;
+     int             nDefaultToolbarSize;
+     bool            bSaveImagePosition;
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 115f6d9..db40e7e 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -10076,14 +10076,14 @@ void CMainFrame::OnPlayVolumeBoost(UINT nID)
+ 
+     switch (nID) {
+         case ID_VOLUME_BOOST_INC:
+-            s.nAudioBoost += s.nVolumeStep;
++            s.nAudioBoost += s.nVolumeBoostStep;
+             if (s.nAudioBoost > 300) {
+                 s.nAudioBoost = 300;
+             }
+             break;
+         case ID_VOLUME_BOOST_DEC:
+-            if (s.nAudioBoost > s.nVolumeStep) {
+-                s.nAudioBoost -= s.nVolumeStep;
++            if (s.nAudioBoost > s.nVolumeBoostStep) {
++                s.nAudioBoost -= s.nVolumeBoostStep;
+             } else {
+                 s.nAudioBoost = 0;
+             }
+diff --git a/src/mpc-hc/PPagePlayback.cpp b/src/mpc-hc/PPagePlayback.cpp
+index bbcfb98..e06c913 100644
+--- a/src/mpc-hc/PPagePlayback.cpp
++++ b/src/mpc-hc/PPagePlayback.cpp
+@@ -35,6 +35,7 @@ CPPagePlayback::CPPagePlayback()
+     , m_nVolume(0)
+     , m_nBalance(0)
+     , m_nVolumeStep(0)
++    , m_nVolumeBoostStep(0)
+     , m_nSpeedStep(0)
+     , m_iLoopForever(0)
+     , m_iLoopMode(0)
+@@ -80,9 +81,11 @@ void CPPagePlayback::DoDataExchange(CDataExchange* pDX)
+     DDX_Text(pDX, IDC_EDIT3, m_audiosLanguageOrder);
+     DDX_Check(pDX, IDC_CHECK4, m_fAllowOverridingExternalSplitterChoice);
+     DDX_Text(pDX, IDC_VOLUMESTEP, m_nVolumeStep);
++    DDX_Text(pDX, IDC_VOLUMEBOOSTSTEP, m_nVolumeBoostStep);
+     DDX_Text(pDX, IDC_EDIT4, m_nAutoFitFactorMin);
+     DDX_Text(pDX, IDC_EDIT5, m_nAutoFitFactorMax);
+     DDX_Control(pDX, IDC_VOLUMESTEP_SPIN, m_VolumeStepCtrl);
++    DDX_Control(pDX, IDC_VOLUMEBOOSTSTEP_SPIN, m_VolumeBoostStepCtrl);
+     DDX_Control(pDX, IDC_SPEEDSTEP_SPIN, m_SpeedStepCtrl);
+     DDX_Control(pDX, IDC_SPIN1, m_AutoFitFactorMinCtrl);
+     DDX_Control(pDX, IDC_SPIN2, m_AutoFitFactorMaxCtrl);
+@@ -95,6 +98,7 @@ BEGIN_MESSAGE_MAP(CPPagePlayback, CMPCThemePPageBase)
+     ON_CONTROL_RANGE(BN_CLICKED, IDC_RADIO1, IDC_RADIO2, OnBnClickedRadio12)
+     ON_EN_CHANGE(IDC_EDIT4, OnChangeFitFactorMin)
+     ON_EN_CHANGE(IDC_EDIT5, OnChangeFitFactorMax)
++    ON_EN_CHANGE(IDC_VOLUMEBOOSTSTEP, OnChangeVolumeBoostStep)
+     ON_UPDATE_COMMAND_UI(IDC_EDIT1, OnUpdateLoopNum)
+     ON_UPDATE_COMMAND_UI(IDC_STATIC1, OnUpdateLoopNum)
+     ON_UPDATE_COMMAND_UI(IDC_COMBO1, OnUpdateAutoZoomCombo)
+@@ -124,6 +128,8 @@ BOOL CPPagePlayback::OnInitDialog()
+     m_nBalance = s.nBalance;
+     m_nVolumeStep = s.nVolumeStep;
+     m_VolumeStepCtrl.SetRange32(1, 25);
++    m_nVolumeBoostStep = s.nVolumeBoostStep;
++    m_VolumeBoostStepCtrl.SetRange32(1, 25);
+     m_nSpeedStep = s.nSpeedStep;
+     m_SpeedStepCtrl.SetPos32(m_nSpeedStep);
+     m_SpeedStepCtrl.SetRange32(0, 75);
+@@ -199,6 +205,7 @@ BOOL CPPagePlayback::OnApply()
+     s.nVolume = m_oldVolume = m_nVolume;
+     s.nBalance = m_nBalance;
+     s.nVolumeStep = std::min(std::max(m_nVolumeStep, 1), 100);
++    s.nVolumeBoostStep = std::min(std::max(m_nVolumeBoostStep, 1), 100);
+     s.nSpeedStep = m_nSpeedStep;
+     s.fLoopForever = !!m_iLoopForever;
+     s.eLoopMode = static_cast<CAppSettings::LoopMode>(m_iLoopMode);
+@@ -359,8 +366,15 @@ void CPPagePlayback::OnChangeFitFactorMax() {
+     }
+ }
+ 
++void CPPagePlayback::OnChangeVolumeBoostStep() {
++    if (m_bInitDialogComplete) {
++        SetModified();
++    }
++}
++
+ void CPPagePlayback::AdjustDynamicWidgets() {
+     AdjustDynamicWidgetPair(this, IDC_STATIC5, IDC_VOLUMESTEP);
++    AdjustDynamicWidgetPair(this, IDC_VOLUMEBOOSTSTEP_LABEL, IDC_VOLUMEBOOSTSTEP);
+     AdjustDynamicWidgetPair(this, IDC_STATIC6, IDC_SPEEDSTEP);
+     AdjustDynamicWidgetPair(this, IDC_STATIC7, IDC_COMBO3);
+     AdjustDynamicWidgetPair(this, IDC_CHECK5, IDC_COMBO1);
+diff --git a/src/mpc-hc/PPagePlayback.h b/src/mpc-hc/PPagePlayback.h
+index bfc34f3..14003cc 100644
+--- a/src/mpc-hc/PPagePlayback.h
++++ b/src/mpc-hc/PPagePlayback.h
+@@ -46,6 +46,8 @@ public:
+     int m_nBalance;
+     int m_nVolumeStep;
+     CMPCThemeSpinButtonCtrl m_VolumeStepCtrl;
++    int m_nVolumeBoostStep;
++    CMPCThemeSpinButtonCtrl m_VolumeBoostStepCtrl;
+     int m_nSpeedStep;
+     CMPCThemeSpinButtonCtrl m_SpeedStepCtrl;
+     int m_iLoopForever;
+@@ -92,5 +94,6 @@ public:
+     virtual void OnCancel();
+     afx_msg void OnChangeFitFactorMin();
+     afx_msg void OnChangeFitFactorMax();
++    afx_msg void OnChangeVolumeBoostStep();
+     void AdjustDynamicWidgets();
+ };
+diff --git a/src/mpc-hc/SettingsDefines.h b/src/mpc-hc/SettingsDefines.h
+index 8ce6349..e54b72e 100644
+--- a/src/mpc-hc/SettingsDefines.h
++++ b/src/mpc-hc/SettingsDefines.h
+@@ -126,6 +126,7 @@
+ #define IDS_RS_MUTE                         _T("Mute")
+ #define IDS_RS_BALANCE                      _T("Balance")
+ #define IDS_RS_VOLUMESTEP                   _T("VolumeStep")
++#define IDS_RS_VOLUMEBOOSTSTEP              _T("VolumeBoostStep")
+ 
+ // AudioSwitcher
+ #define IDS_RS_ENABLEAUDIOSWITCHER          _T("EnableAudioSwitcher")
+diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
+index bf2419d..b7049a0 100644
+--- a/src/mpc-hc/mpc-hc.rc
++++ b/src/mpc-hc/mpc-hc.rc
+@@ -318,11 +318,16 @@ BEGIN
+     EDITTEXT        IDC_EDIT3,228,184,113,13,ES_AUTOHSCROLL
+     CONTROL         "Allow overriding external splitter choice",IDC_CHECK4,
+                     "Button",BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,170,202,170,18
+-    GROUPBOX        "Open settings",IDC_STATIC,6,228,343,55
++    GROUPBOX        "Open settings",IDC_STATIC,6,228,176,55
+     CONTROL         "Use worker thread to construct the filter graph",IDC_CHECK7,
+-                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,240,331,8
+-    CONTROL         "Report pins which fail to render",IDC_CHECK6,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,254,331,8
+-    CONTROL         "Auto-load audio files",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,269,331,8
++                    "Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,240,164,8
++    CONTROL         "Report pins which fail to render",IDC_CHECK6,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,254,164,8
++    CONTROL         "Auto-load audio files",IDC_CHECK2,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,12,269,164,8
++    GROUPBOX        "",IDC_STATIC,188,228,161,55
++    LTEXT           "Volume boost step:",IDC_VOLUMEBOOSTSTEP_LABEL,194,241,90,8
++    EDITTEXT        IDC_VOLUMEBOOSTSTEP,288,237,42,14,ES_CENTER | ES_AUTOHSCROLL | ES_NUMBER
++    CONTROL         "",IDC_VOLUMEBOOSTSTEP_SPIN,"msctls_updown32",UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS | UDS_HOTTRACK,318,237,13,14
++    LTEXT           "%",IDC_STATIC,334,241,10,8
+ END
+ 
+ IDD_PPAGESUBTITLES DIALOGEX 0, 0, 355, 289
+diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
+index 7f61afc..a6c0cbd 100644
+--- a/src/mpc-hc/resource.h
++++ b/src/mpc-hc/resource.h
+@@ -729,6 +729,9 @@
+ #define IDC_STATIC_LIBASS               22091
+ #define IDC_MODERNSEEKBARHEIGHT         22092
+ #define IDC_MODERNSEEKBARHEIGHT_SPIN    22093
++#define IDC_VOLUMEBOOSTSTEP             22094
++#define IDC_VOLUMEBOOSTSTEP_SPIN        22095
++#define IDC_VOLUMEBOOSTSTEP_LABEL       22096
+ #define ID_SUB_DELAY_DOWN               24000
+ #define ID_SUB_DELAY_UP                 24001
+ #define IDS_MPLAYERC_104                24002
+@@ -1770,7 +1773,7 @@
+ #ifndef APSTUDIO_READONLY_SYMBOLS
+ #define _APS_NEXT_RESOURCE_VALUE        20076
+ #define _APS_NEXT_COMMAND_VALUE         33462
+-#define _APS_NEXT_CONTROL_VALUE         22094
++#define _APS_NEXT_CONTROL_VALUE         22097
+ #define _APS_NEXT_SYMED_VALUE           24052
+ #endif
+ #endif
