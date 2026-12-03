@@ -2624,8 +2624,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
         }
         break;
         case M_SHUFFLE:
-            s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
-            m_pl.SetShuffle(s.bShufflePlaylistItems);
+            m_pMainFrame->SendMessage(WM_COMMAND, ID_PLAYLIST_TOGGLE_SHUFFLE);
             break;
         case M_HIDEFULLSCREEN:
             s.bHidePlaylistFullScreen = !s.bHidePlaylistFullScreen;

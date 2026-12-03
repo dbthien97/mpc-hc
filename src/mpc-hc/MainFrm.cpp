@@ -7877,6 +7877,9 @@ void CMainFrame::OnPlaylistToggleShuffle() {
     CAppSettings& s = AfxGetAppSettings();
     s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
     m_wndPlaylistBar.m_pl.SetShuffle(s.bShufflePlaylistItems);
+
+    m_OSD.DisplayMessage(OSD_TOPLEFT,
+                         s.bShufflePlaylistItems ? L"Shuffle: On" : L"Shuffle: Off", 2500);
 }
 
 void CMainFrame::OnViewEditListEditor()
