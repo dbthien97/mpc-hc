@@ -1211,6 +1211,9 @@ void CMainFrame::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStru
 
 void CMainFrame::OnDestroy()
 {
+    if (m_pGoToFileDlg && ::IsWindow(m_pGoToFileDlg->GetSafeHwnd())) {
+        m_pGoToFileDlg->DestroyWindow();
+    }
     WTSUnRegisterSessionNotification();
     ShowTrayIcon(false);
     m_dropTarget.Revoke();
@@ -10784,11 +10787,16 @@ void CMainFrame::OnUpdateNavigateGoto(CCmdUI* pCmdUI)
 
 void CMainFrame::OnPlaylistGotoFile()
 {
+    if (m_pGoToFileDlg && ::IsWindow(m_pGoToFileDlg->GetSafeHwnd())) {
+        m_pGoToFileDlg->DestroyWindow();
+        return;
+    }
+
     if (m_wndPlaylistBar.GetCount() == 0 || IsD3DFullScreenMode()) {
         return;
     }
 
-    CGoToFileDlg dlg([this](unsigned int index) {
+    auto dlg = std::make_unique<CGoToFileDlg>([this](unsigned int index) {
         const INT_PTR count = m_wndPlaylistBar.GetCount();
         if (count == 0) {
             return false;
@@ -10808,9 +10816,13 @@ void CMainFrame::OnPlaylistGotoFile()
         return GetLoadState() == MLS::LOADING
             || (m_pGoToFileDlg && !m_pGoToFileDlg->IsNavigationPending());
     }, this);
-    m_pGoToFileDlg = &dlg;
-    dlg.DoModal();
-    m_pGoToFileDlg = nullptr;
+    if (!dlg->Create(CGoToFileDlg::IDD, this)) {
+        return;
+    }
+    m_pGoToFileDlg = std::move(dlg);
+    m_pGoToFileDlg->ShowWindow(SW_SHOW);
+    m_pGoToFileDlg->SetForegroundWindow();
+    m_pGoToFileDlg->GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
 }
 
 void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)

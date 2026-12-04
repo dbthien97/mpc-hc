@@ -209,6 +209,32 @@ BOOL CGoToFileDlg::OnInitDialog()
     return FALSE;
 }
 
+void CGoToFileDlg::OnCancel()
+{
+    DestroyWindow();
+}
+
+BOOL CGoToFileDlg::PreTranslateMessage(MSG* pMsg)
+{
+    if (pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN) {
+        BYTE modifiers = 0;
+        modifiers |= GetKeyState(VK_CONTROL) < 0 ? FCONTROL : 0;
+        modifiers |= GetKeyState(VK_SHIFT) < 0 ? FSHIFT : 0;
+        modifiers |= GetKeyState(VK_MENU) < 0 ? FALT : 0;
+
+        const CAppSettings& settings = AfxGetAppSettings();
+        for (POSITION pos = settings.wmcmds.GetHeadPosition(); pos;) {
+            const wmcmd& command = settings.wmcmds.GetNext(pos);
+            if (command.cmd == ID_PLAYLIST_GOTO_FILE && command.key == pMsg->wParam
+                    && (command.fVirt & (FCONTROL | FSHIFT | FALT)) == modifiers) {
+                GetParent()->PostMessage(WM_COMMAND, ID_PLAYLIST_GOTO_FILE);
+                return TRUE;
+            }
+        }
+    }
+    return __super::PreTranslateMessage(pMsg);
+}
+
 void CGoToFileDlg::OnOK()
 {
     if (m_navigationPending) {

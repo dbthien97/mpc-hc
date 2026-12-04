@@ -648,7 +648,7 @@ protected:
     friend class CSubtitleDlDlg;
     CSubtitleDlDlg m_wndSubtitlesDownloadDialog;
     CFavoriteOrganizeDlg m_wndFavoriteOrganizeDialog;
-    CGoToFileDlg* m_pGoToFileDlg = nullptr;
+    std::unique_ptr<CGoToFileDlg> m_pGoToFileDlg;
     friend class CPPageSubMisc;
 
     friend class SubtitlesProviders;

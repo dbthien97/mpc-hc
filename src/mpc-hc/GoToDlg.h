@@ -80,6 +80,8 @@ public:
 protected:
     BOOL OnInitDialog() override;
     void OnOK() override;
+    void OnCancel() override;
+    BOOL PreTranslateMessage(MSG* pMsg) override;
 
 private:
     std::function<bool(unsigned int)> m_onGo;
