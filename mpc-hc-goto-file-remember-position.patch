@@ -1,0 +1,80 @@
+diff --git a/src/mpc-hc/GoToDlg.cpp b/src/mpc-hc/GoToDlg.cpp
+index d5e91a6..a4d2d52 100644
+--- a/src/mpc-hc/GoToDlg.cpp
++++ b/src/mpc-hc/GoToDlg.cpp
+@@ -23,6 +23,7 @@
+ #include "mplayerc.h"
+ #include "GoToDlg.h"
+ #include "SettingsDefines.h"
++#include <algorithm>
+ #include <cmath>
+ #include <limits>
+ #include <utility>
+@@ -202,13 +203,41 @@ CGoToFileDlg::CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent
+ {
+ }
+ 
++BEGIN_MESSAGE_MAP(CGoToFileDlg, CMPCThemeDialog)
++    ON_WM_DESTROY()
++END_MESSAGE_MAP()
++
+ BOOL CGoToFileDlg::OnInitDialog()
+ {
+     __super::OnInitDialog();
++    CRect rect;
++    GetWindowRect(rect);
++    const int unset = (std::numeric_limits<int>::min)();
++    int x = static_cast<int>(AfxGetApp()->GetProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_X, unset));
++    int y = static_cast<int>(AfxGetApp()->GetProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_Y, unset));
++    if (x != unset && y != unset) {
++        CRect saved(CPoint(x, y), rect.Size());
++        HMONITOR monitor = MonitorFromRect(saved, MONITOR_DEFAULTTONEAREST);
++        MONITORINFO info = { sizeof(info) };
++        if (monitor && GetMonitorInfo(monitor, &info)) {
++            x = (std::max)(info.rcWork.left, (std::min)(x, info.rcWork.right - rect.Width()));
++            y = (std::max)(info.rcWork.top, (std::min)(y, info.rcWork.bottom - rect.Height()));
++            SetWindowPos(nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
++        }
++    }
+     GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+     return FALSE;
+ }
+ 
++void CGoToFileDlg::OnDestroy()
++{
++    CRect rect;
++    GetWindowRect(rect);
++    AfxGetApp()->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_X, rect.left);
++    AfxGetApp()->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_Y, rect.top);
++    __super::OnDestroy();
++}
++
+ void CGoToFileDlg::OnCancel()
+ {
+     DestroyWindow();
+diff --git a/src/mpc-hc/GoToDlg.h b/src/mpc-hc/GoToDlg.h
+index 5a648a9..dc0a7cf 100644
+--- a/src/mpc-hc/GoToDlg.h
++++ b/src/mpc-hc/GoToDlg.h
+@@ -82,6 +82,8 @@ protected:
+     void OnOK() override;
+     void OnCancel() override;
+     BOOL PreTranslateMessage(MSG* pMsg) override;
++    afx_msg void OnDestroy();
++    DECLARE_MESSAGE_MAP()
+ 
+ private:
+     std::function<bool(unsigned int)> m_onGo;
+diff --git a/src/mpc-hc/SettingsDefines.h b/src/mpc-hc/SettingsDefines.h
+index 3abec0e..682b910 100644
+--- a/src/mpc-hc/SettingsDefines.h
++++ b/src/mpc-hc/SettingsDefines.h
+@@ -340,6 +340,8 @@
+ #define IDS_RS_JPEG_QUALITY                 _T("JpegQuality")
+ 
+ #define IDS_RS_GOTO_LAST_USED               _T("GoToLastUsed")
++#define IDS_RS_GOTO_FILE_X                   _T("GoToFileX")
++#define IDS_RS_GOTO_FILE_Y                   _T("GoToFileY")
+ #define IDS_RS_GOTO_FPS                     _T("GoToFPS")
+ 
+ #define IDS_R_DLG_SUBTITLEDL                _T("Dialogs\\SubtitleDl")
