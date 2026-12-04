@@ -1,0 +1,112 @@
+diff --git a/src/mpc-hc/GoToDlg.cpp b/src/mpc-hc/GoToDlg.cpp
+index 91732a5..d5e91a6 100644
+--- a/src/mpc-hc/GoToDlg.cpp
++++ b/src/mpc-hc/GoToDlg.cpp
+@@ -209,6 +209,32 @@ BOOL CGoToFileDlg::OnInitDialog()
+     return FALSE;
+ }
+ 
++void CGoToFileDlg::OnCancel()
++{
++    DestroyWindow();
++}
++
++BOOL CGoToFileDlg::PreTranslateMessage(MSG* pMsg)
++{
++    if (pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN) {
++        BYTE modifiers = 0;
++        modifiers |= GetKeyState(VK_CONTROL) < 0 ? FCONTROL : 0;
++        modifiers |= GetKeyState(VK_SHIFT) < 0 ? FSHIFT : 0;
++        modifiers |= GetKeyState(VK_MENU) < 0 ? FALT : 0;
++
++        const CAppSettings& settings = AfxGetAppSettings();
++        for (POSITION pos = settings.wmcmds.GetHeadPosition(); pos;) {
++            const wmcmd& command = settings.wmcmds.GetNext(pos);
++            if (command.cmd == ID_PLAYLIST_GOTO_FILE && command.key == pMsg->wParam
++                    && (command.fVirt & (FCONTROL | FSHIFT | FALT)) == modifiers) {
++                GetParent()->PostMessage(WM_COMMAND, ID_PLAYLIST_GOTO_FILE);
++                return TRUE;
++            }
++        }
++    }
++    return __super::PreTranslateMessage(pMsg);
++}
++
+ void CGoToFileDlg::OnOK()
+ {
+     if (m_navigationPending) {
+diff --git a/src/mpc-hc/GoToDlg.h b/src/mpc-hc/GoToDlg.h
+index 28d4c3d..5a648a9 100644
+--- a/src/mpc-hc/GoToDlg.h
++++ b/src/mpc-hc/GoToDlg.h
+@@ -80,6 +80,8 @@ public:
+ protected:
+     BOOL OnInitDialog() override;
+     void OnOK() override;
++    void OnCancel() override;
++    BOOL PreTranslateMessage(MSG* pMsg) override;
+ 
+ private:
+     std::function<bool(unsigned int)> m_onGo;
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 7cdb30b..4a547dd 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -1211,6 +1211,9 @@ void CMainFrame::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStru
+ 
+ void CMainFrame::OnDestroy()
+ {
++    if (m_pGoToFileDlg && ::IsWindow(m_pGoToFileDlg->GetSafeHwnd())) {
++        m_pGoToFileDlg->DestroyWindow();
++    }
+     WTSUnRegisterSessionNotification();
+     ShowTrayIcon(false);
+     m_dropTarget.Revoke();
+@@ -10784,11 +10787,16 @@ void CMainFrame::OnUpdateNavigateGoto(CCmdUI* pCmdUI)
+ 
+ void CMainFrame::OnPlaylistGotoFile()
+ {
++    if (m_pGoToFileDlg && ::IsWindow(m_pGoToFileDlg->GetSafeHwnd())) {
++        m_pGoToFileDlg->DestroyWindow();
++        return;
++    }
++
+     if (m_wndPlaylistBar.GetCount() == 0 || IsD3DFullScreenMode()) {
+         return;
+     }
+ 
+-    CGoToFileDlg dlg([this](unsigned int index) {
++    auto dlg = std::make_unique<CGoToFileDlg>([this](unsigned int index) {
+         const INT_PTR count = m_wndPlaylistBar.GetCount();
+         if (count == 0) {
+             return false;
+@@ -10808,9 +10816,13 @@ void CMainFrame::OnPlaylistGotoFile()
+         return GetLoadState() == MLS::LOADING
+             || (m_pGoToFileDlg && !m_pGoToFileDlg->IsNavigationPending());
+     }, this);
+-    m_pGoToFileDlg = &dlg;
+-    dlg.DoModal();
+-    m_pGoToFileDlg = nullptr;
++    if (!dlg->Create(CGoToFileDlg::IDD, this)) {
++        return;
++    }
++    m_pGoToFileDlg = std::move(dlg);
++    m_pGoToFileDlg->ShowWindow(SW_SHOW);
++    m_pGoToFileDlg->SetForegroundWindow();
++    m_pGoToFileDlg->GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+ }
+ 
+ void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index b79e8f7..511c924 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -648,7 +648,7 @@ protected:
+     friend class CSubtitleDlDlg;
+     CSubtitleDlDlg m_wndSubtitlesDownloadDialog;
+     CFavoriteOrganizeDlg m_wndFavoriteOrganizeDialog;
+-    CGoToFileDlg* m_pGoToFileDlg = nullptr;
++    std::unique_ptr<CGoToFileDlg> m_pGoToFileDlg;
+     friend class CPPageSubMisc;
+ 
+     friend class SubtitlesProviders;
