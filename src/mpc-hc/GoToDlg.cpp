@@ -211,6 +211,10 @@ BOOL CGoToFileDlg::OnInitDialog()
 
 void CGoToFileDlg::OnOK()
 {
+    if (m_navigationPending) {
+        return;
+    }
+
     CString text;
     GetDlgItemText(IDC_GOTOFILE_INDEX, text);
     if (text.IsEmpty()) {
@@ -228,8 +232,25 @@ void CGoToFileDlg::OnOK()
         index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
     }
 
-    if (m_onGo(index)) {
-        SetDlgItemText(IDC_GOTOFILE_INDEX, _T(""));
-        GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+    m_navigationPending = true;
+    GetDlgItem(IDC_GOTOFILE_INDEX)->EnableWindow(FALSE);
+    GetDlgItem(IDOK)->EnableWindow(FALSE);
+    if (!m_onGo(index)) {
+        FinishNavigation(false);
     }
+}
+
+void CGoToFileDlg::FinishNavigation(bool success)
+{
+    if (!m_navigationPending || !GetSafeHwnd()) {
+        return;
+    }
+
+    m_navigationPending = false;
+    if (success) {
+        SetDlgItemText(IDC_GOTOFILE_INDEX, _T(""));
+    }
+    GetDlgItem(IDC_GOTOFILE_INDEX)->EnableWindow(TRUE);
+    GetDlgItem(IDOK)->EnableWindow(TRUE);
+    GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
 }

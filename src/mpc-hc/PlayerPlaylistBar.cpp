@@ -51,7 +51,7 @@ CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* pMainFrame)
     , m_nDragIndex(0)
     , m_nDropIndex(0)
     , m_bHiddenDueToFullscreen(false)
-    , m_pl(AfxGetAppSettings().bShufflePlaylistItems)
+    , m_pl(AfxGetAppSettings().bShufflePlaylistItems, AfxGetAppSettings().bShuffleUnopenOnly)
     , createdWindow(false)
     , inlineEditXpos(0)
     , m_tcLastSave(0)
@@ -808,6 +808,7 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
     CString str;
     CAtlMap<int, CPlaylistItem> pli;
     std::vector<int> idx;
+    std::set<int> openedFields;
 
     CWebTextFile f(CTextFile::UTF8);
     f.SetFallbackEncoding(CTextFile::ANSI);
@@ -848,6 +849,9 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
                 if (dur > 0) {
                     pli[i].m_duration = dur;
                 }
+            } else if (key == _T("opened")) {
+                pli[i].m_bEverOpened = _ttoi(value) != 0;
+                openedFields.insert(i);
             } else if (key == _T("video")) {
                 while (pli[i].m_fns.GetCount() < 2) {
                     pli[i].m_fns.AddTail(_T(""));
@@ -889,6 +893,10 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
 
     std::sort(idx.begin(), idx.end());
     for (int i : idx) {
+        if (!openedFields.count(i)) {
+            // Older playlists have no opened field. Their saved duration is the only available hint.
+            pli[i].m_bEverOpened = pli[i].m_duration > 0;
+        }
         if (pli[i].m_fns.GetCount() > 0) m_pl.AddTail(pli[i]);
     }
     return !pli.IsEmpty();
@@ -1032,6 +1040,8 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(CString fn, CTextFile::enc e)
                 dur.Format(_T("%lld"), pli.m_duration / 10000LL);
                 f.WriteString(idx + _T(",duration,") + dur + _T("\n"));
             }
+            str.Format(_T("%d,opened,%d"), i, pli.m_bEverOpened ? 1 : 0);
+            f.WriteString(str + _T("\n"));
         } else if (pli.m_type == CPlaylistItem::device && pli.m_fns.GetCount() == 2) {
             f.WriteString(idx + _T(",video,") + pli.m_fns.GetHead() + _T("\n"));
             f.WriteString(idx + _T(",audio,") + pli.m_fns.GetTail() + _T("\n"));
@@ -1281,12 +1291,18 @@ int CPlayerPlaylistBar::GetSelIdx() const
 
 void CPlayerPlaylistBar::SetSelIdx(int i)
 {
-    m_pl.SetPos(FindPos(i));
+    POSITION pos = FindPos(i);
+    if (pos) {
+        m_pl.SetPos(pos);
+        m_list.SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        EnsureVisible(pos);
+    }
 }
 
 bool CPlayerPlaylistBar::IsAtEnd()
 {
     if (m_pl.IsShuffleEnabled()) {
+        m_pMainFrame->DisableUnopenWhenExhausted();
         return m_pl.IsSmartShuffleEnd();
     }
     POSITION pos = m_pl.GetPos(), tail = m_pl.GetShuffleAwareTailPosition();
@@ -1359,6 +1375,7 @@ bool CPlayerPlaylistBar::SetNext()
     }
     POSITION pos = m_pl.GetPos(), org = pos;
     if (m_pl.IsShuffleEnabled()) {
+        m_pMainFrame->DisableUnopenWhenExhausted();
         pos = m_pl.NextSmartShuffle();
         if (!pos) {
             return false;
@@ -1410,6 +1427,7 @@ void CPlayerPlaylistBar::SetFirstSelected()
     if (pos) {
         pos = FindPos(m_list.GetNextSelectedItem(pos));
     } else if (m_pl.IsShuffleEnabled()) {
+        m_pMainFrame->DisableUnopenWhenExhausted();
         pos = m_pl.NextSmartShuffle();
         if (!pos) {
             return;
@@ -1438,6 +1456,7 @@ void CPlayerPlaylistBar::SetFirst()
     }
     POSITION pos = nullptr;
     if (m_pl.IsShuffleEnabled()) {
+        m_pMainFrame->DisableUnopenWhenExhausted();
         pos = m_pl.NextSmartShuffle();
         if (!pos) {
             return;
@@ -1506,6 +1525,15 @@ void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
         CPlaylistItem& pli = m_pl.GetAt(pos);
         pli.m_duration = rt;
         m_list.SetItemText(FindItem(pos), COL_TIME, pli.GetLabel(1));
+    }
+}
+
+void CPlayerPlaylistBar::MarkCurOpened()
+{
+    POSITION pos = m_pl.GetPos();
+    if (pos && !m_pl.GetAt(pos).m_bEverOpened) {
+        m_pl.GetAt(pos).m_bEverOpened = true;
+        SavePlaylist(true);
     }
 }
 

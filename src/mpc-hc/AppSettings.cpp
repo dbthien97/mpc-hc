@@ -218,6 +218,7 @@ CAppSettings::CAppSettings()
     , iThumbWidth(1024)
     , bSubSaveExternalStyleFile(false)
     , bShufflePlaylistItems(false)
+    , bShuffleUnopenOnly(false)
     , bHidePlaylistFullScreen(false)
     , nLastWindowType(SIZE_RESTORED)
     , nLastUsedPage(0)
@@ -755,6 +756,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
     { ID_EDL_SAVE,                          0, 0,                 IDS_AG_EDL_SAVE },
 
     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
+    { ID_PLAYLIST_TOGGLE_UNOPEN,            0, 0,                 IDS_PLAYLIST_TOGGLE_UNOPEN },
     { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
 };
@@ -986,6 +988,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_DSVIDEORENDERERTYPE, iDSVideoRendererType);
 
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, bShufflePlaylistItems);
+    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, bShuffleUnopenOnly);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, bRememberPlaylistItems);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, bHidePlaylistFullScreen);
     pApp->WriteProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, bFavRememberPos);
@@ -1796,6 +1799,7 @@ void CAppSettings::LoadSettings()
     fLastFullScreen = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_LASTFULLSCREEN, FALSE);
 
     bShufflePlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, FALSE);
+    bShuffleUnopenOnly = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, FALSE);
     bRememberPlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, TRUE);
     bHidePlaylistFullScreen = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, FALSE);
     bFavRememberPos = !!pApp->GetProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, TRUE);

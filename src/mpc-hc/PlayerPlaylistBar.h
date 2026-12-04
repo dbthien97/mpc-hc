@@ -154,6 +154,7 @@ public:
     void SetCurValid(bool fValid);
     void SetCurLabel(CString label);
     void SetCurTime(REFERENCE_TIME rt);
+    void MarkCurOpened();
     void Randomize();
     void UpdateLabel(CString in);
 

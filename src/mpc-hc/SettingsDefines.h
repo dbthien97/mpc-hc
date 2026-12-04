@@ -223,6 +223,7 @@
 #define IDS_RS_VMR3D                        _T("VMR3D")
 #define IDS_RS_DSVIDEORENDERERTYPE          _T("DSVidRen")
 #define IDS_RS_SHUFFLEPLAYLISTITEMS         _T("ShufflePlaylistItems")
+#define IDS_RS_SHUFFLEUNOPENONLY            _T("ShuffleUnopenOnly")
 #define IDS_RS_REMEMBERPLAYLISTITEMS        _T("RememberPlaylistItems")
 #define IDS_RS_HIDEPLAYLISTFULLSCREEN       _T("HidePlaylistFullScreen")
 #define IDS_RS_APSURACEFUSAGE               _T("APSurfaceUsage")

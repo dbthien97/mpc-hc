@@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
     ON_COMMAND(ID_VIEW_PLAYLIST, OnViewPlaylist)
     ON_UPDATE_COMMAND_UI(ID_VIEW_PLAYLIST, OnUpdateViewPlaylist)
     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
+    ON_COMMAND(ID_PLAYLIST_TOGGLE_UNOPEN, OnPlaylistToggleUnopen)
+    ON_UPDATE_COMMAND_UI(ID_PLAYLIST_TOGGLE_UNOPEN, OnUpdatePlaylistToggleUnopen)
     ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
@@ -4088,6 +4090,7 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
     if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
         m_wndPlaylistBar.SetCurTime(rtDur);
     }
+    m_wndPlaylistBar.MarkCurOpened();
 
     // process /pns command-line arg, then discard it
     ApplyPanNScanPresetString();
@@ -4223,6 +4226,11 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
 
     m_bSettingUpMenus = false;
 
+    if (m_pGoToFileDlg) {
+        m_pGoToFileDlg->FinishNavigation(true);
+    }
+    DisableUnopenWhenExhausted();
+
     return 0;
 }
 
@@ -4287,6 +4295,10 @@ LRESULT CMainFrame::OnOpenMediaFailed(WPARAM wParam, LPARAM lParam)
                 bAfterPlaybackEvent = true;
             }
         }
+    }
+
+    if (m_pGoToFileDlg) {
+        m_pGoToFileDlg->FinishNavigation(false);
     }
 
     CloseMedia(bOpenNextInPlaylist);
@@ -7880,8 +7892,46 @@ void CMainFrame::OnPlaylistToggleShuffle() {
     s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
     m_wndPlaylistBar.m_pl.SetShuffle(s.bShufflePlaylistItems);
 
-    m_OSD.DisplayMessage(OSD_TOPLEFT,
-                         s.bShufflePlaylistItems ? L"Shuffle: On" : L"Shuffle: Off", 2500);
+    if (!DisableUnopenWhenExhausted()) {
+        DisplayShuffleStatus();
+    }
+}
+
+void CMainFrame::OnPlaylistToggleUnopen() {
+    CAppSettings& s = AfxGetAppSettings();
+    if (!s.bShufflePlaylistItems) {
+        return;
+    }
+    s.bShuffleUnopenOnly = !s.bShuffleUnopenOnly;
+    m_wndPlaylistBar.m_pl.SetUnopenOnly(s.bShuffleUnopenOnly);
+    if (!DisableUnopenWhenExhausted()) {
+        DisplayShuffleStatus();
+    }
+}
+
+void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {
+    const CAppSettings& s = AfxGetAppSettings();
+    pCmdUI->Enable(s.bShufflePlaylistItems);
+    pCmdUI->SetCheck(s.bShuffleUnopenOnly);
+}
+
+void CMainFrame::DisplayShuffleStatus() {
+    const CAppSettings& s = AfxGetAppSettings();
+    LPCWSTR message = !s.bShufflePlaylistItems ? L"Shuffle: Off"
+        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen: Yes"
+        : L"Shuffle: On -> Unopen: No";
+    m_OSD.DisplayMessage(OSD_TOPLEFT, message, 2500);
+}
+
+bool CMainFrame::DisableUnopenWhenExhausted() {
+    CAppSettings& s = AfxGetAppSettings();
+    if (!s.bShufflePlaylistItems || !s.bShuffleUnopenOnly || !m_wndPlaylistBar.m_pl.IsSmartShuffleEnd()) {
+        return false;
+    }
+    s.bShuffleUnopenOnly = false;
+    m_wndPlaylistBar.m_pl.SetUnopenOnly(false);
+    DisplayShuffleStatus();
+    return true;
 }
 
 void CMainFrame::OnViewEditListEditor()
@@ -10745,6 +10795,7 @@ void CMainFrame::OnPlaylistGotoFile()
         const int target = index == 0 || index > count
             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
         if (target == m_wndPlaylistBar.GetSelIdx()) {
+            m_wndPlaylistBar.SetSelIdx(target);
             return false;
         }
         m_wndPlaylistBar.SetSelIdx(target);
@@ -10752,9 +10803,12 @@ void CMainFrame::OnPlaylistGotoFile()
             return false;
         }
         OpenCurPlaylistItem();
-        return true;
+        return GetLoadState() == MLS::LOADING
+            || (m_pGoToFileDlg && !m_pGoToFileDlg->IsNavigationPending());
     }, this);
+    m_pGoToFileDlg = &dlg;
     dlg.DoModal();
+    m_pGoToFileDlg = nullptr;
 }
 
 void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)

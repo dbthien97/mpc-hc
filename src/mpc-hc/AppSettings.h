@@ -894,6 +894,7 @@ public:
     ShaderSelection m_Shaders;
     // Playlist (contex menu)
     bool            bShufflePlaylistItems;
+    bool            bShuffleUnopenOnly;
     bool            bHidePlaylistFullScreen;
 
     // OTHER STATES

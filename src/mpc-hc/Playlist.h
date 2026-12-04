@@ -45,6 +45,7 @@ public:
     CAtlList<CString> m_subs;
     enum type_t { file, device } m_type;
     REFERENCE_TIME m_duration;
+    bool m_bEverOpened;
     int inlineEditMaxWidth;
     int m_vinput, m_vchannel;
     int m_ainput;
@@ -82,6 +83,7 @@ class CPlaylist : protected CAtlList<CPlaylistItem>
 protected:
     POSITION m_pos;
     bool m_bShuffle;
+    bool m_bUnopenOnly;
     POSITION m_posHeadShuffle;
     POSITION m_posTailShuffle;
     size_t m_nShuffledListSize;
@@ -96,6 +98,7 @@ protected:
     size_t m_shuffleHistoryCursor = 0;
 
     std::wstring ShuffleKey(POSITION pos);
+    std::set<std::wstring> OpenedShuffleKeys();
     POSITION FindShuffleKey(const std::wstring& key);
     void RecordShuffle(POSITION pos);
 
@@ -117,7 +120,7 @@ public:
     using CAtlList<CPlaylistItem>::MoveToTail;
     using CAtlList<CPlaylistItem>::SetAt;
 
-    CPlaylist(bool bShuffle = false);
+    CPlaylist(bool bShuffle = false, bool bUnopenOnly = false);
     virtual ~CPlaylist();
 
     bool RemoveAll();
@@ -141,5 +144,6 @@ public:
     void SaveShuffleHistory(LPCTSTR path);
     void LoadShuffleHistory(LPCTSTR path);
     void SetShuffle(bool bEnable);
+    void SetUnopenOnly(bool bEnable) { m_bUnopenOnly = bEnable; }
     CPlaylistIDs GetIDs();
 };

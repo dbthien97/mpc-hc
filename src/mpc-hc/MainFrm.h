@@ -55,6 +55,7 @@
 #include "AllocatorCommon.h"
 
 class CDebugShadersDlg;
+class CGoToFileDlg;
 class CFullscreenWnd;
 class SkypeMoodMsgHandler;
 struct DisplayMode;
@@ -647,6 +648,7 @@ protected:
     friend class CSubtitleDlDlg;
     CSubtitleDlDlg m_wndSubtitlesDownloadDialog;
     CFavoriteOrganizeDlg m_wndFavoriteOrganizeDialog;
+    CGoToFileDlg* m_pGoToFileDlg = nullptr;
     friend class CPPageSubMisc;
 
     friend class SubtitlesProviders;
@@ -979,6 +981,10 @@ public:
     afx_msg void OnUpdateViewSubresync(CCmdUI* pCmdUI);
     afx_msg void OnViewPlaylist();
     afx_msg void OnPlaylistToggleShuffle();
+    afx_msg void OnPlaylistToggleUnopen();
+    afx_msg void OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI);
+    void DisplayShuffleStatus();
+    bool DisableUnopenWhenExhausted();
     afx_msg void OnUpdateViewPlaylist(CCmdUI* pCmdUI);
     afx_msg void OnViewEditListEditor();
     afx_msg void OnEDLIn();

@@ -72,6 +72,8 @@ class CGoToFileDlg : public CMPCThemeDialog
 {
 public:
     explicit CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent = nullptr);
+    void FinishNavigation(bool success);
+    bool IsNavigationPending() const { return m_navigationPending; }
 
     enum { IDD = IDD_GOTO_FILE_DLG };
 
@@ -81,4 +83,5 @@ protected:
 
 private:
     std::function<bool(unsigned int)> m_onGo;
+    bool m_navigationPending = false;
 };

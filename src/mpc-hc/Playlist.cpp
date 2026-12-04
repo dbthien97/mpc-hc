@@ -37,6 +37,7 @@ CPlaylistItem::CPlaylistItem()
     , m_posPrevShuffle(nullptr)
     , m_type(file)
     , m_duration(0)
+    , m_bEverOpened(false)
     , m_vinput(-1)
     , m_vchannel(-1)
     , m_ainput(-1)
@@ -79,6 +80,7 @@ CPlaylistItem& CPlaylistItem::operator=(const CPlaylistItem& pli)
         m_type = pli.m_type;
         m_fInvalid = pli.m_fInvalid;
         m_duration = pli.m_duration;
+        m_bEverOpened = pli.m_bEverOpened;
         m_vinput = pli.m_vinput;
         m_vchannel = pli.m_vchannel;
         m_ainput = pli.m_ainput;
@@ -231,9 +233,10 @@ void CPlaylistItem::AutoLoadFiles()
 // CPlaylist
 //
 
-CPlaylist::CPlaylist(bool bShuffle /*= false*/)
+CPlaylist::CPlaylist(bool bShuffle /*= false*/, bool bUnopenOnly /*= false*/)
     : m_pos(nullptr)
     , m_bShuffle(bShuffle)
+    , m_bUnopenOnly(bUnopenOnly)
     , m_posHeadShuffle(nullptr)
     , m_posTailShuffle(nullptr)
     , m_nShuffledListSize(0)
@@ -526,6 +529,17 @@ POSITION CPlaylist::FindShuffleKey(const std::wstring& key)
     return nullptr;
 }
 
+std::set<std::wstring> CPlaylist::OpenedShuffleKeys()
+{
+    std::set<std::wstring> opened;
+    for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
+        if (GetAt(p).m_bEverOpened) {
+            opened.insert(ShuffleKey(p));
+        }
+    }
+    return opened;
+}
+
 void CPlaylist::RecordShuffle(POSITION pos)
 {
     if (!pos || GetAt(pos).m_fInvalid) {
@@ -560,11 +574,15 @@ void CPlaylist::RecordShuffle(POSITION pos)
 bool CPlaylist::IsSmartShuffleEnd()
 {
     // A Forward operation after Previous must remain possible.
-    if (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+    if (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
         return false;
     }
+    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
     for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
-        if (!GetAt(p).m_fInvalid && !m_shufflePlayed.count(ShuffleKey(p))) {
+        const CPlaylistItem& item = GetAt(p);
+        const auto key = ShuffleKey(p);
+        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
+                && !opened.count(key) && (m_bUnopenOnly || !m_shufflePlayed.count(key))) {
             return false;
         }
     }
@@ -578,7 +596,7 @@ POSITION CPlaylist::NextSmartShuffle()
     }
 
     // Forward replays exact history after a Previous operation.
-    while (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+    while (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
         ++m_shuffleHistoryCursor;
         POSITION prior = FindShuffleKey(m_shuffleHistory[m_shuffleHistoryCursor]);
         if (prior) {
@@ -588,8 +606,12 @@ POSITION CPlaylist::NextSmartShuffle()
 
     std::vector<POSITION> candidates;
     std::set<std::wstring> uniqueKeys;
+    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
     for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
-        if (!GetAt(p).m_fInvalid && uniqueKeys.insert(ShuffleKey(p)).second) {
+        const CPlaylistItem& item = GetAt(p);
+        const auto key = ShuffleKey(p);
+        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
+                && !opened.count(key) && uniqueKeys.insert(key).second) {
             candidates.push_back(p);
         }
     }
@@ -600,6 +622,18 @@ POSITION CPlaylist::NextSmartShuffle()
     // Reset only after every available UNIQUE video has been played.
     if (IsSmartShuffleEnd()) {
         m_shufflePlayed.clear();
+    }
+    if (m_bUnopenOnly) {
+        bool hasUnplayed = false;
+        for (POSITION p : candidates) {
+            if (!m_shufflePlayed.count(ShuffleKey(p))) {
+                hasUnplayed = true;
+                break;
+            }
+        }
+        if (!hasUnplayed) {
+            m_shufflePlayed.clear();
+        }
     }
 
     // Protect approximately the last 30% of a completed cycle from immediate

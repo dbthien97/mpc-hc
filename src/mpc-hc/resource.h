@@ -320,6 +320,7 @@
 #define ID_CMDLINE_SAVE_THUMBNAILS      5031
 #define ID_MOUSE_ADD_CMD                5032
 #define ID_PLAYLIST_GOTO_FILE           5034
+#define ID_PLAYLIST_TOGGLE_UNOPEN       5035
 #define IDS_FILTER_SETTINGS_CAPTION     7000
 #define IDD_OPEN_DLG                    10000
 #define IDD_MEDIATYPES_DLG              10002
@@ -1770,6 +1771,7 @@
 #define IDS_FILTER_RESET_SETTINGS       57722
 #define IDS_AG_DEFAULT                  57723
 #define IDS_PLAYLIST_GOTO_FILE          57724
+#define IDS_PLAYLIST_TOGGLE_UNOPEN      57725
 
 // Next default values for new objects
 // 
