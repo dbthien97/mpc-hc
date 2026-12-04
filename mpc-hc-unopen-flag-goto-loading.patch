@@ -1,0 +1,577 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index 808196d..b28bf9f 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -218,6 +218,7 @@ CAppSettings::CAppSettings()
+     , iThumbWidth(1024)
+     , bSubSaveExternalStyleFile(false)
+     , bShufflePlaylistItems(false)
++    , bShuffleUnopenOnly(false)
+     , bHidePlaylistFullScreen(false)
+     , nLastWindowType(SIZE_RESTORED)
+     , nLastUsedPage(0)
+@@ -755,6 +756,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
+     { ID_EDL_SAVE,                          0, 0,                 IDS_AG_EDL_SAVE },
+ 
+     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
++    { ID_PLAYLIST_TOGGLE_UNOPEN,            0, 0,                 IDS_PLAYLIST_TOGGLE_UNOPEN },
+     { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
+     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
+ };
+@@ -986,6 +988,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_DSVIDEORENDERERTYPE, iDSVideoRendererType);
+ 
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, bShufflePlaylistItems);
++    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, bShuffleUnopenOnly);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, bRememberPlaylistItems);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, bHidePlaylistFullScreen);
+     pApp->WriteProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, bFavRememberPos);
+@@ -1796,6 +1799,7 @@ void CAppSettings::LoadSettings()
+     fLastFullScreen = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_LASTFULLSCREEN, FALSE);
+ 
+     bShufflePlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, FALSE);
++    bShuffleUnopenOnly = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, FALSE);
+     bRememberPlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, TRUE);
+     bHidePlaylistFullScreen = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, FALSE);
+     bFavRememberPos = !!pApp->GetProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, TRUE);
+diff --git a/src/mpc-hc/AppSettings.h b/src/mpc-hc/AppSettings.h
+index 5c54259..96fffbd 100644
+--- a/src/mpc-hc/AppSettings.h
++++ b/src/mpc-hc/AppSettings.h
+@@ -894,6 +894,7 @@ public:
+     ShaderSelection m_Shaders;
+     // Playlist (contex menu)
+     bool            bShufflePlaylistItems;
++    bool            bShuffleUnopenOnly;
+     bool            bHidePlaylistFullScreen;
+ 
+     // OTHER STATES
+diff --git a/src/mpc-hc/GoToDlg.cpp b/src/mpc-hc/GoToDlg.cpp
+index c60dc1e..91732a5 100644
+--- a/src/mpc-hc/GoToDlg.cpp
++++ b/src/mpc-hc/GoToDlg.cpp
+@@ -211,6 +211,10 @@ BOOL CGoToFileDlg::OnInitDialog()
+ 
+ void CGoToFileDlg::OnOK()
+ {
++    if (m_navigationPending) {
++        return;
++    }
++
+     CString text;
+     GetDlgItemText(IDC_GOTOFILE_INDEX, text);
+     if (text.IsEmpty()) {
+@@ -228,8 +232,25 @@ void CGoToFileDlg::OnOK()
+         index = index > (maximum - digit) / 10 ? maximum : index * 10 + digit;
+     }
+ 
+-    if (m_onGo(index)) {
++    m_navigationPending = true;
++    GetDlgItem(IDC_GOTOFILE_INDEX)->EnableWindow(FALSE);
++    GetDlgItem(IDOK)->EnableWindow(FALSE);
++    if (!m_onGo(index)) {
++        FinishNavigation(false);
++    }
++}
++
++void CGoToFileDlg::FinishNavigation(bool success)
++{
++    if (!m_navigationPending || !GetSafeHwnd()) {
++        return;
++    }
++
++    m_navigationPending = false;
++    if (success) {
+         SetDlgItemText(IDC_GOTOFILE_INDEX, _T(""));
+-        GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+     }
++    GetDlgItem(IDC_GOTOFILE_INDEX)->EnableWindow(TRUE);
++    GetDlgItem(IDOK)->EnableWindow(TRUE);
++    GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
+ }
+diff --git a/src/mpc-hc/GoToDlg.h b/src/mpc-hc/GoToDlg.h
+index 607f025..28d4c3d 100644
+--- a/src/mpc-hc/GoToDlg.h
++++ b/src/mpc-hc/GoToDlg.h
+@@ -72,6 +72,8 @@ class CGoToFileDlg : public CMPCThemeDialog
+ {
+ public:
+     explicit CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent = nullptr);
++    void FinishNavigation(bool success);
++    bool IsNavigationPending() const { return m_navigationPending; }
+ 
+     enum { IDD = IDD_GOTO_FILE_DLG };
+ 
+@@ -81,4 +83,5 @@ protected:
+ 
+ private:
+     std::function<bool(unsigned int)> m_onGo;
++    bool m_navigationPending = false;
+ };
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 69655fe..abd003d 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+     ON_COMMAND(ID_VIEW_PLAYLIST, OnViewPlaylist)
+     ON_UPDATE_COMMAND_UI(ID_VIEW_PLAYLIST, OnUpdateViewPlaylist)
+     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
++    ON_COMMAND(ID_PLAYLIST_TOGGLE_UNOPEN, OnPlaylistToggleUnopen)
++    ON_UPDATE_COMMAND_UI(ID_PLAYLIST_TOGGLE_UNOPEN, OnUpdatePlaylistToggleUnopen)
+     ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
+     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
+     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
+@@ -4088,6 +4090,7 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+     if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
+         m_wndPlaylistBar.SetCurTime(rtDur);
+     }
++    m_wndPlaylistBar.MarkCurOpened();
+ 
+     // process /pns command-line arg, then discard it
+     ApplyPanNScanPresetString();
+@@ -4223,6 +4226,11 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+ 
+     m_bSettingUpMenus = false;
+ 
++    if (m_pGoToFileDlg) {
++        m_pGoToFileDlg->FinishNavigation(true);
++    }
++    DisableUnopenWhenExhausted();
++
+     return 0;
+ }
+ 
+@@ -4289,6 +4297,10 @@ LRESULT CMainFrame::OnOpenMediaFailed(WPARAM wParam, LPARAM lParam)
+         }
+     }
+ 
++    if (m_pGoToFileDlg) {
++        m_pGoToFileDlg->FinishNavigation(false);
++    }
++
+     CloseMedia(bOpenNextInPlaylist);
+ 
+     if (m_OpenMediaFailedCount >= 5) {
+@@ -7880,8 +7892,46 @@ void CMainFrame::OnPlaylistToggleShuffle() {
+     s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
+     m_wndPlaylistBar.m_pl.SetShuffle(s.bShufflePlaylistItems);
+ 
+-    m_OSD.DisplayMessage(OSD_TOPLEFT,
+-                         s.bShufflePlaylistItems ? L"Shuffle: On" : L"Shuffle: Off", 2500);
++    if (!DisableUnopenWhenExhausted()) {
++        DisplayShuffleStatus();
++    }
++}
++
++void CMainFrame::OnPlaylistToggleUnopen() {
++    CAppSettings& s = AfxGetAppSettings();
++    if (!s.bShufflePlaylistItems) {
++        return;
++    }
++    s.bShuffleUnopenOnly = !s.bShuffleUnopenOnly;
++    m_wndPlaylistBar.m_pl.SetUnopenOnly(s.bShuffleUnopenOnly);
++    if (!DisableUnopenWhenExhausted()) {
++        DisplayShuffleStatus();
++    }
++}
++
++void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {
++    const CAppSettings& s = AfxGetAppSettings();
++    pCmdUI->Enable(s.bShufflePlaylistItems);
++    pCmdUI->SetCheck(s.bShuffleUnopenOnly);
++}
++
++void CMainFrame::DisplayShuffleStatus() {
++    const CAppSettings& s = AfxGetAppSettings();
++    LPCWSTR message = !s.bShufflePlaylistItems ? L"Shuffle: Off"
++        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen: Yes"
++        : L"Shuffle: On -> Unopen: No";
++    m_OSD.DisplayMessage(OSD_TOPLEFT, message, 2500);
++}
++
++bool CMainFrame::DisableUnopenWhenExhausted() {
++    CAppSettings& s = AfxGetAppSettings();
++    if (!s.bShufflePlaylistItems || !s.bShuffleUnopenOnly || !m_wndPlaylistBar.m_pl.IsSmartShuffleEnd()) {
++        return false;
++    }
++    s.bShuffleUnopenOnly = false;
++    m_wndPlaylistBar.m_pl.SetUnopenOnly(false);
++    DisplayShuffleStatus();
++    return true;
+ }
+ 
+ void CMainFrame::OnViewEditListEditor()
+@@ -10745,6 +10795,7 @@ void CMainFrame::OnPlaylistGotoFile()
+         const int target = index == 0 || index > count
+             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
+         if (target == m_wndPlaylistBar.GetSelIdx()) {
++            m_wndPlaylistBar.SetSelIdx(target);
+             return false;
+         }
+         m_wndPlaylistBar.SetSelIdx(target);
+@@ -10752,9 +10803,12 @@ void CMainFrame::OnPlaylistGotoFile()
+             return false;
+         }
+         OpenCurPlaylistItem();
+-        return true;
++        return GetLoadState() == MLS::LOADING
++            || (m_pGoToFileDlg && !m_pGoToFileDlg->IsNavigationPending());
+     }, this);
++    m_pGoToFileDlg = &dlg;
+     dlg.DoModal();
++    m_pGoToFileDlg = nullptr;
+ }
+ 
+ void CMainFrame::OnUpdatePlaylistGotoFile(CCmdUI* pCmdUI)
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index 49a48ab..b79e8f7 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -55,6 +55,7 @@
+ #include "AllocatorCommon.h"
+ 
+ class CDebugShadersDlg;
++class CGoToFileDlg;
+ class CFullscreenWnd;
+ class SkypeMoodMsgHandler;
+ struct DisplayMode;
+@@ -647,6 +648,7 @@ protected:
+     friend class CSubtitleDlDlg;
+     CSubtitleDlDlg m_wndSubtitlesDownloadDialog;
+     CFavoriteOrganizeDlg m_wndFavoriteOrganizeDialog;
++    CGoToFileDlg* m_pGoToFileDlg = nullptr;
+     friend class CPPageSubMisc;
+ 
+     friend class SubtitlesProviders;
+@@ -979,6 +981,10 @@ public:
+     afx_msg void OnUpdateViewSubresync(CCmdUI* pCmdUI);
+     afx_msg void OnViewPlaylist();
+     afx_msg void OnPlaylistToggleShuffle();
++    afx_msg void OnPlaylistToggleUnopen();
++    afx_msg void OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI);
++    void DisplayShuffleStatus();
++    bool DisableUnopenWhenExhausted();
+     afx_msg void OnUpdateViewPlaylist(CCmdUI* pCmdUI);
+     afx_msg void OnViewEditListEditor();
+     afx_msg void OnEDLIn();
+diff --git a/src/mpc-hc/PlayerPlaylistBar.cpp b/src/mpc-hc/PlayerPlaylistBar.cpp
+index db67075..ca2b994 100644
+--- a/src/mpc-hc/PlayerPlaylistBar.cpp
++++ b/src/mpc-hc/PlayerPlaylistBar.cpp
+@@ -51,7 +51,7 @@ CPlayerPlaylistBar::CPlayerPlaylistBar(CMainFrame* pMainFrame)
+     , m_nDragIndex(0)
+     , m_nDropIndex(0)
+     , m_bHiddenDueToFullscreen(false)
+-    , m_pl(AfxGetAppSettings().bShufflePlaylistItems)
++    , m_pl(AfxGetAppSettings().bShufflePlaylistItems, AfxGetAppSettings().bShuffleUnopenOnly)
+     , createdWindow(false)
+     , inlineEditXpos(0)
+     , m_tcLastSave(0)
+@@ -808,6 +808,7 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+     CString str;
+     CAtlMap<int, CPlaylistItem> pli;
+     std::vector<int> idx;
++    std::set<int> openedFields;
+ 
+     CWebTextFile f(CTextFile::UTF8);
+     f.SetFallbackEncoding(CTextFile::ANSI);
+@@ -848,6 +849,9 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+                 if (dur > 0) {
+                     pli[i].m_duration = dur;
+                 }
++            } else if (key == _T("opened")) {
++                pli[i].m_bEverOpened = _ttoi(value) != 0;
++                openedFields.insert(i);
+             } else if (key == _T("video")) {
+                 while (pli[i].m_fns.GetCount() < 2) {
+                     pli[i].m_fns.AddTail(_T(""));
+@@ -889,6 +893,10 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+ 
+     std::sort(idx.begin(), idx.end());
+     for (int i : idx) {
++        if (!openedFields.count(i)) {
++            // Older playlists have no opened field. Their saved duration is the only available hint.
++            pli[i].m_bEverOpened = pli[i].m_duration > 0;
++        }
+         if (pli[i].m_fns.GetCount() > 0) m_pl.AddTail(pli[i]);
+     }
+     return !pli.IsEmpty();
+@@ -1032,6 +1040,8 @@ bool CPlayerPlaylistBar::SaveMPCPlayList(CString fn, CTextFile::enc e)
+                 dur.Format(_T("%lld"), pli.m_duration / 10000LL);
+                 f.WriteString(idx + _T(",duration,") + dur + _T("\n"));
+             }
++            str.Format(_T("%d,opened,%d"), i, pli.m_bEverOpened ? 1 : 0);
++            f.WriteString(str + _T("\n"));
+         } else if (pli.m_type == CPlaylistItem::device && pli.m_fns.GetCount() == 2) {
+             f.WriteString(idx + _T(",video,") + pli.m_fns.GetHead() + _T("\n"));
+             f.WriteString(idx + _T(",audio,") + pli.m_fns.GetTail() + _T("\n"));
+@@ -1281,12 +1291,18 @@ int CPlayerPlaylistBar::GetSelIdx() const
+ 
+ void CPlayerPlaylistBar::SetSelIdx(int i)
+ {
+-    m_pl.SetPos(FindPos(i));
++    POSITION pos = FindPos(i);
++    if (pos) {
++        m_pl.SetPos(pos);
++        m_list.SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
++        EnsureVisible(pos);
++    }
+ }
+ 
+ bool CPlayerPlaylistBar::IsAtEnd()
+ {
+     if (m_pl.IsShuffleEnabled()) {
++        m_pMainFrame->DisableUnopenWhenExhausted();
+         return m_pl.IsSmartShuffleEnd();
+     }
+     POSITION pos = m_pl.GetPos(), tail = m_pl.GetShuffleAwareTailPosition();
+@@ -1359,6 +1375,7 @@ bool CPlayerPlaylistBar::SetNext()
+     }
+     POSITION pos = m_pl.GetPos(), org = pos;
+     if (m_pl.IsShuffleEnabled()) {
++        m_pMainFrame->DisableUnopenWhenExhausted();
+         pos = m_pl.NextSmartShuffle();
+         if (!pos) {
+             return false;
+@@ -1410,6 +1427,7 @@ void CPlayerPlaylistBar::SetFirstSelected()
+     if (pos) {
+         pos = FindPos(m_list.GetNextSelectedItem(pos));
+     } else if (m_pl.IsShuffleEnabled()) {
++        m_pMainFrame->DisableUnopenWhenExhausted();
+         pos = m_pl.NextSmartShuffle();
+         if (!pos) {
+             return;
+@@ -1438,6 +1456,7 @@ void CPlayerPlaylistBar::SetFirst()
+     }
+     POSITION pos = nullptr;
+     if (m_pl.IsShuffleEnabled()) {
++        m_pMainFrame->DisableUnopenWhenExhausted();
+         pos = m_pl.NextSmartShuffle();
+         if (!pos) {
+             return;
+@@ -1509,6 +1528,15 @@ void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
+     }
+ }
+ 
++void CPlayerPlaylistBar::MarkCurOpened()
++{
++    POSITION pos = m_pl.GetPos();
++    if (pos && !m_pl.GetAt(pos).m_bEverOpened) {
++        m_pl.GetAt(pos).m_bEverOpened = true;
++        SavePlaylist(true);
++    }
++}
++
+ void CPlayerPlaylistBar::Randomize()
+ {
+     m_pl.Randomize();
+diff --git a/src/mpc-hc/PlayerPlaylistBar.h b/src/mpc-hc/PlayerPlaylistBar.h
+index dc6de39..a2f8551 100644
+--- a/src/mpc-hc/PlayerPlaylistBar.h
++++ b/src/mpc-hc/PlayerPlaylistBar.h
+@@ -154,6 +154,7 @@ public:
+     void SetCurValid(bool fValid);
+     void SetCurLabel(CString label);
+     void SetCurTime(REFERENCE_TIME rt);
++    void MarkCurOpened();
+     void Randomize();
+     void UpdateLabel(CString in);
+ 
+diff --git a/src/mpc-hc/Playlist.cpp b/src/mpc-hc/Playlist.cpp
+index 3299985..a167abf 100644
+--- a/src/mpc-hc/Playlist.cpp
++++ b/src/mpc-hc/Playlist.cpp
+@@ -37,6 +37,7 @@ CPlaylistItem::CPlaylistItem()
+     , m_posPrevShuffle(nullptr)
+     , m_type(file)
+     , m_duration(0)
++    , m_bEverOpened(false)
+     , m_vinput(-1)
+     , m_vchannel(-1)
+     , m_ainput(-1)
+@@ -79,6 +80,7 @@ CPlaylistItem& CPlaylistItem::operator=(const CPlaylistItem& pli)
+         m_type = pli.m_type;
+         m_fInvalid = pli.m_fInvalid;
+         m_duration = pli.m_duration;
++        m_bEverOpened = pli.m_bEverOpened;
+         m_vinput = pli.m_vinput;
+         m_vchannel = pli.m_vchannel;
+         m_ainput = pli.m_ainput;
+@@ -231,9 +233,10 @@ void CPlaylistItem::AutoLoadFiles()
+ // CPlaylist
+ //
+ 
+-CPlaylist::CPlaylist(bool bShuffle /*= false*/)
++CPlaylist::CPlaylist(bool bShuffle /*= false*/, bool bUnopenOnly /*= false*/)
+     : m_pos(nullptr)
+     , m_bShuffle(bShuffle)
++    , m_bUnopenOnly(bUnopenOnly)
+     , m_posHeadShuffle(nullptr)
+     , m_posTailShuffle(nullptr)
+     , m_nShuffledListSize(0)
+@@ -526,6 +529,17 @@ POSITION CPlaylist::FindShuffleKey(const std::wstring& key)
+     return nullptr;
+ }
+ 
++std::set<std::wstring> CPlaylist::OpenedShuffleKeys()
++{
++    std::set<std::wstring> opened;
++    for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
++        if (GetAt(p).m_bEverOpened) {
++            opened.insert(ShuffleKey(p));
++        }
++    }
++    return opened;
++}
++
+ void CPlaylist::RecordShuffle(POSITION pos)
+ {
+     if (!pos || GetAt(pos).m_fInvalid) {
+@@ -560,11 +574,15 @@ void CPlaylist::RecordShuffle(POSITION pos)
+ bool CPlaylist::IsSmartShuffleEnd()
+ {
+     // A Forward operation after Previous must remain possible.
+-    if (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
++    if (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+         return false;
+     }
++    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
+     for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
+-        if (!GetAt(p).m_fInvalid && !m_shufflePlayed.count(ShuffleKey(p))) {
++        const CPlaylistItem& item = GetAt(p);
++        const auto key = ShuffleKey(p);
++        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
++                && !opened.count(key) && (m_bUnopenOnly || !m_shufflePlayed.count(key))) {
+             return false;
+         }
+     }
+@@ -578,7 +596,7 @@ POSITION CPlaylist::NextSmartShuffle()
+     }
+ 
+     // Forward replays exact history after a Previous operation.
+-    while (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
++    while (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+         ++m_shuffleHistoryCursor;
+         POSITION prior = FindShuffleKey(m_shuffleHistory[m_shuffleHistoryCursor]);
+         if (prior) {
+@@ -588,8 +606,12 @@ POSITION CPlaylist::NextSmartShuffle()
+ 
+     std::vector<POSITION> candidates;
+     std::set<std::wstring> uniqueKeys;
++    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
+     for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
+-        if (!GetAt(p).m_fInvalid && uniqueKeys.insert(ShuffleKey(p)).second) {
++        const CPlaylistItem& item = GetAt(p);
++        const auto key = ShuffleKey(p);
++        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
++                && !opened.count(key) && uniqueKeys.insert(key).second) {
+             candidates.push_back(p);
+         }
+     }
+@@ -601,6 +623,18 @@ POSITION CPlaylist::NextSmartShuffle()
+     if (IsSmartShuffleEnd()) {
+         m_shufflePlayed.clear();
+     }
++    if (m_bUnopenOnly) {
++        bool hasUnplayed = false;
++        for (POSITION p : candidates) {
++            if (!m_shufflePlayed.count(ShuffleKey(p))) {
++                hasUnplayed = true;
++                break;
++            }
++        }
++        if (!hasUnplayed) {
++            m_shufflePlayed.clear();
++        }
++    }
+ 
+     // Protect approximately the last 30% of a completed cycle from immediate
+     // repetition at the beginning of a new cycle (when enough options exist).
+diff --git a/src/mpc-hc/Playlist.h b/src/mpc-hc/Playlist.h
+index 2d860b1..33258e0 100644
+--- a/src/mpc-hc/Playlist.h
++++ b/src/mpc-hc/Playlist.h
+@@ -45,6 +45,7 @@ public:
+     CAtlList<CString> m_subs;
+     enum type_t { file, device } m_type;
+     REFERENCE_TIME m_duration;
++    bool m_bEverOpened;
+     int inlineEditMaxWidth;
+     int m_vinput, m_vchannel;
+     int m_ainput;
+@@ -82,6 +83,7 @@ class CPlaylist : protected CAtlList<CPlaylistItem>
+ protected:
+     POSITION m_pos;
+     bool m_bShuffle;
++    bool m_bUnopenOnly;
+     POSITION m_posHeadShuffle;
+     POSITION m_posTailShuffle;
+     size_t m_nShuffledListSize;
+@@ -96,6 +98,7 @@ protected:
+     size_t m_shuffleHistoryCursor = 0;
+ 
+     std::wstring ShuffleKey(POSITION pos);
++    std::set<std::wstring> OpenedShuffleKeys();
+     POSITION FindShuffleKey(const std::wstring& key);
+     void RecordShuffle(POSITION pos);
+ 
+@@ -117,7 +120,7 @@ public:
+     using CAtlList<CPlaylistItem>::MoveToTail;
+     using CAtlList<CPlaylistItem>::SetAt;
+ 
+-    CPlaylist(bool bShuffle = false);
++    CPlaylist(bool bShuffle = false, bool bUnopenOnly = false);
+     virtual ~CPlaylist();
+ 
+     bool RemoveAll();
+@@ -141,5 +144,6 @@ public:
+     void SaveShuffleHistory(LPCTSTR path);
+     void LoadShuffleHistory(LPCTSTR path);
+     void SetShuffle(bool bEnable);
++    void SetUnopenOnly(bool bEnable) { m_bUnopenOnly = bEnable; }
+     CPlaylistIDs GetIDs();
+ };
+diff --git a/src/mpc-hc/SettingsDefines.h b/src/mpc-hc/SettingsDefines.h
+index e54b72e..3abec0e 100644
+--- a/src/mpc-hc/SettingsDefines.h
++++ b/src/mpc-hc/SettingsDefines.h
+@@ -223,6 +223,7 @@
+ #define IDS_RS_VMR3D                        _T("VMR3D")
+ #define IDS_RS_DSVIDEORENDERERTYPE          _T("DSVidRen")
+ #define IDS_RS_SHUFFLEPLAYLISTITEMS         _T("ShufflePlaylistItems")
++#define IDS_RS_SHUFFLEUNOPENONLY            _T("ShuffleUnopenOnly")
+ #define IDS_RS_REMEMBERPLAYLISTITEMS        _T("RememberPlaylistItems")
+ #define IDS_RS_HIDEPLAYLISTFULLSCREEN       _T("HidePlaylistFullScreen")
+ #define IDS_RS_APSURACEFUSAGE               _T("APSurfaceUsage")
+diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
+index 5daaa03..8fff0de 100644
+--- a/src/mpc-hc/mpc-hc.rc
++++ b/src/mpc-hc/mpc-hc.rc
+@@ -2956,6 +2956,7 @@ BEGIN
+     IDS_PPAGEADVANCED_CAPTURE_DEINTERLACE 
+                             "Insert deinterlace filter (blend) in capture mode"
+     IDS_PLAYLIST_TOGGLE_SHUFFLE "Toggle Playlist Shuffle"
++    IDS_PLAYLIST_TOGGLE_UNOPEN "Toggle Unopen Flag"
+     IDS_PLAYLIST_GOTO_FILE "Go to File"
+     IDS_AUDIOSHIFT_ONOFF    "Toggle Audio Delay"
+ END
+diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
+index f706144..d78bc30 100644
+--- a/src/mpc-hc/resource.h
++++ b/src/mpc-hc/resource.h
+@@ -320,6 +320,7 @@
+ #define ID_CMDLINE_SAVE_THUMBNAILS      5031
+ #define ID_MOUSE_ADD_CMD                5032
+ #define ID_PLAYLIST_GOTO_FILE           5034
++#define ID_PLAYLIST_TOGGLE_UNOPEN       5035
+ #define IDS_FILTER_SETTINGS_CAPTION     7000
+ #define IDD_OPEN_DLG                    10000
+ #define IDD_MEDIATYPES_DLG              10002
+@@ -1770,6 +1771,7 @@
+ #define IDS_FILTER_RESET_SETTINGS       57722
+ #define IDS_AG_DEFAULT                  57723
+ #define IDS_PLAYLIST_GOTO_FILE          57724
++#define IDS_PLAYLIST_TOGGLE_UNOPEN      57725
+ 
+ // Next default values for new objects
+ // 
