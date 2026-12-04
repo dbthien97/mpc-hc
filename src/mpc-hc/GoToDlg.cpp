@@ -220,8 +220,8 @@ BOOL CGoToFileDlg::OnInitDialog()
         HMONITOR monitor = MonitorFromRect(saved, MONITOR_DEFAULTTONEAREST);
         MONITORINFO info = { sizeof(info) };
         if (monitor && GetMonitorInfo(monitor, &info)) {
-            x = (std::max)(info.rcWork.left, (std::min)(x, info.rcWork.right - rect.Width()));
-            y = (std::max)(info.rcWork.top, (std::min)(y, info.rcWork.bottom - rect.Height()));
+            x = (std::max)(info.rcWork.left, (std::min)(static_cast<LONG>(x), info.rcWork.right - rect.Width()));
+            y = (std::max)(info.rcWork.top, (std::min)(static_cast<LONG>(y), info.rcWork.bottom - rect.Height()));
             SetWindowPos(nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
