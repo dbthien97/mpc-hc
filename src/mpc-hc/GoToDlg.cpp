@@ -23,6 +23,7 @@
 #include "mplayerc.h"
 #include "GoToDlg.h"
 #include "SettingsDefines.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <utility>
@@ -202,11 +203,39 @@ CGoToFileDlg::CGoToFileDlg(std::function<bool(unsigned int)> onGo, CWnd* pParent
 {
 }
 
+BEGIN_MESSAGE_MAP(CGoToFileDlg, CMPCThemeDialog)
+    ON_WM_DESTROY()
+END_MESSAGE_MAP()
+
 BOOL CGoToFileDlg::OnInitDialog()
 {
     __super::OnInitDialog();
+    CRect rect;
+    GetWindowRect(rect);
+    const int unset = (std::numeric_limits<int>::min)();
+    int x = static_cast<int>(AfxGetApp()->GetProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_X, unset));
+    int y = static_cast<int>(AfxGetApp()->GetProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_Y, unset));
+    if (x != unset && y != unset) {
+        CRect saved(CPoint(x, y), rect.Size());
+        HMONITOR monitor = MonitorFromRect(saved, MONITOR_DEFAULTTONEAREST);
+        MONITORINFO info = { sizeof(info) };
+        if (monitor && GetMonitorInfo(monitor, &info)) {
+            x = (std::max)(info.rcWork.left, (std::min)(x, info.rcWork.right - rect.Width()));
+            y = (std::max)(info.rcWork.top, (std::min)(y, info.rcWork.bottom - rect.Height()));
+            SetWindowPos(nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
     GetDlgItem(IDC_GOTOFILE_INDEX)->SetFocus();
     return FALSE;
+}
+
+void CGoToFileDlg::OnDestroy()
+{
+    CRect rect;
+    GetWindowRect(rect);
+    AfxGetApp()->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_X, rect.left);
+    AfxGetApp()->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_GOTO_FILE_Y, rect.top);
+    __super::OnDestroy();
 }
 
 void CGoToFileDlg::OnCancel()

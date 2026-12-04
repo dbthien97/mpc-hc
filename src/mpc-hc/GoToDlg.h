@@ -82,6 +82,8 @@ protected:
     void OnOK() override;
     void OnCancel() override;
     BOOL PreTranslateMessage(MSG* pMsg) override;
+    afx_msg void OnDestroy();
+    DECLARE_MESSAGE_MAP()
 
 private:
     std::function<bool(unsigned int)> m_onGo;

@@ -340,6 +340,8 @@
 #define IDS_RS_JPEG_QUALITY                 _T("JpegQuality")
 
 #define IDS_RS_GOTO_LAST_USED               _T("GoToLastUsed")
+#define IDS_RS_GOTO_FILE_X                   _T("GoToFileX")
+#define IDS_RS_GOTO_FILE_Y                   _T("GoToFileY")
 #define IDS_RS_GOTO_FPS                     _T("GoToFPS")
 
 #define IDS_R_DLG_SUBTITLEDL                _T("Dialogs\\SubtitleDl")
