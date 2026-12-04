@@ -109,7 +109,7 @@ index 607f025..28d4c3d 100644
 +    bool m_navigationPending = false;
  };
 diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
-index 69655fe..abd003d 100644
+index 69655fe..7cdb30b 100644
 --- a/src/mpc-hc/MainFrm.cpp
 +++ b/src/mpc-hc/MainFrm.cpp
 @@ -372,6 +372,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
@@ -152,7 +152,7 @@ index 69655fe..abd003d 100644
      CloseMedia(bOpenNextInPlaylist);
  
      if (m_OpenMediaFailedCount >= 5) {
-@@ -7880,8 +7892,46 @@ void CMainFrame::OnPlaylistToggleShuffle() {
+@@ -7880,8 +7892,48 @@ void CMainFrame::OnPlaylistToggleShuffle() {
      s.bShufflePlaylistItems = !s.bShufflePlaylistItems;
      m_wndPlaylistBar.m_pl.SetShuffle(s.bShufflePlaylistItems);
  
@@ -168,11 +168,13 @@ index 69655fe..abd003d 100644
 +    if (!s.bShufflePlaylistItems) {
 +        return;
 +    }
++    if (!s.bShuffleUnopenOnly && !m_wndPlaylistBar.m_pl.HasUnopenedVideo()) {
++        m_OSD.DisplayMessage(OSD_TOPLEFT, L"No more Unopen video", 2500);
++        return;
++    }
 +    s.bShuffleUnopenOnly = !s.bShuffleUnopenOnly;
 +    m_wndPlaylistBar.m_pl.SetUnopenOnly(s.bShuffleUnopenOnly);
-+    if (!DisableUnopenWhenExhausted()) {
-+        DisplayShuffleStatus();
-+    }
++    DisplayShuffleStatus();
 +}
 +
 +void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {
@@ -201,7 +203,7 @@ index 69655fe..abd003d 100644
  }
  
  void CMainFrame::OnViewEditListEditor()
-@@ -10745,6 +10795,7 @@ void CMainFrame::OnPlaylistGotoFile()
+@@ -10745,6 +10797,7 @@ void CMainFrame::OnPlaylistGotoFile()
          const int target = index == 0 || index > count
              ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
          if (target == m_wndPlaylistBar.GetSelIdx()) {
@@ -209,7 +211,7 @@ index 69655fe..abd003d 100644
              return false;
          }
          m_wndPlaylistBar.SetSelIdx(target);
-@@ -10752,9 +10803,12 @@ void CMainFrame::OnPlaylistGotoFile()
+@@ -10752,9 +10805,12 @@ void CMainFrame::OnPlaylistGotoFile()
              return false;
          }
          OpenCurPlaylistItem();
@@ -378,7 +380,7 @@ index dc6de39..a2f8551 100644
      void UpdateLabel(CString in);
  
 diff --git a/src/mpc-hc/Playlist.cpp b/src/mpc-hc/Playlist.cpp
-index 3299985..a167abf 100644
+index 3299985..ce9f897 100644
 --- a/src/mpc-hc/Playlist.cpp
 +++ b/src/mpc-hc/Playlist.cpp
 @@ -37,6 +37,7 @@ CPlaylistItem::CPlaylistItem()
@@ -427,25 +429,40 @@ index 3299985..a167abf 100644
  void CPlaylist::RecordShuffle(POSITION pos)
  {
      if (!pos || GetAt(pos).m_fInvalid) {
-@@ -560,11 +574,15 @@ void CPlaylist::RecordShuffle(POSITION pos)
+@@ -557,14 +571,31 @@ void CPlaylist::RecordShuffle(POSITION pos)
+     }
+ }
+ 
++bool CPlaylist::HasUnopenedVideo()
++{
++    const auto opened = OpenedShuffleKeys();
++    for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
++        const CPlaylistItem& item = GetAt(p);
++        if (!item.m_fInvalid && item.m_type == CPlaylistItem::file && !opened.count(ShuffleKey(p))) {
++            return true;
++        }
++    }
++    return false;
++}
++
  bool CPlaylist::IsSmartShuffleEnd()
  {
++    if (m_bUnopenOnly) {
++        return !HasUnopenedVideo();
++    }
      // A Forward operation after Previous must remain possible.
--    if (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
-+    if (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+     if (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
          return false;
      }
-+    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
      for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
 -        if (!GetAt(p).m_fInvalid && !m_shufflePlayed.count(ShuffleKey(p))) {
 +        const CPlaylistItem& item = GetAt(p);
 +        const auto key = ShuffleKey(p);
-+        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
-+                && !opened.count(key) && (m_bUnopenOnly || !m_shufflePlayed.count(key))) {
++        if (!item.m_fInvalid && !m_shufflePlayed.count(key)) {
              return false;
          }
      }
-@@ -578,7 +596,7 @@ POSITION CPlaylist::NextSmartShuffle()
+@@ -578,7 +609,7 @@ POSITION CPlaylist::NextSmartShuffle()
      }
  
      // Forward replays exact history after a Previous operation.
@@ -454,7 +471,7 @@ index 3299985..a167abf 100644
          ++m_shuffleHistoryCursor;
          POSITION prior = FindShuffleKey(m_shuffleHistory[m_shuffleHistoryCursor]);
          if (prior) {
-@@ -588,8 +606,12 @@ POSITION CPlaylist::NextSmartShuffle()
+@@ -588,8 +619,12 @@ POSITION CPlaylist::NextSmartShuffle()
  
      std::vector<POSITION> candidates;
      std::set<std::wstring> uniqueKeys;
@@ -468,7 +485,7 @@ index 3299985..a167abf 100644
              candidates.push_back(p);
          }
      }
-@@ -601,6 +623,18 @@ POSITION CPlaylist::NextSmartShuffle()
+@@ -601,6 +636,18 @@ POSITION CPlaylist::NextSmartShuffle()
      if (IsSmartShuffleEnd()) {
          m_shufflePlayed.clear();
      }
@@ -488,7 +505,7 @@ index 3299985..a167abf 100644
      // Protect approximately the last 30% of a completed cycle from immediate
      // repetition at the beginning of a new cycle (when enough options exist).
 diff --git a/src/mpc-hc/Playlist.h b/src/mpc-hc/Playlist.h
-index 2d860b1..33258e0 100644
+index 2d860b1..bff5163 100644
 --- a/src/mpc-hc/Playlist.h
 +++ b/src/mpc-hc/Playlist.h
 @@ -45,6 +45,7 @@ public:
@@ -524,7 +541,14 @@ index 2d860b1..33258e0 100644
      virtual ~CPlaylist();
  
      bool RemoveAll();
-@@ -141,5 +144,6 @@ public:
+@@ -135,11 +138,13 @@ public:
+     CPlaylistItem& GetPrevWrap(POSITION& pos);
+ 
+     bool IsShuffleEnabled() const { return m_bShuffle; }
++    bool HasUnopenedVideo();
+     bool IsSmartShuffleEnd();
+     POSITION NextSmartShuffle();
+     POSITION PrevSmartShuffle();
      void SaveShuffleHistory(LPCTSTR path);
      void LoadShuffleHistory(LPCTSTR path);
      void SetShuffle(bool bEnable);
