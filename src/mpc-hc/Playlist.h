@@ -138,6 +138,7 @@ public:
     CPlaylistItem& GetPrevWrap(POSITION& pos);
 
     bool IsShuffleEnabled() const { return m_bShuffle; }
+    bool HasUnopenedVideo();
     bool IsSmartShuffleEnd();
     POSITION NextSmartShuffle();
     POSITION PrevSmartShuffle();

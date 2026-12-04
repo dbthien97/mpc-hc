@@ -7902,11 +7902,13 @@ void CMainFrame::OnPlaylistToggleUnopen() {
     if (!s.bShufflePlaylistItems) {
         return;
     }
+    if (!s.bShuffleUnopenOnly && !m_wndPlaylistBar.m_pl.HasUnopenedVideo()) {
+        m_OSD.DisplayMessage(OSD_TOPLEFT, L"No more Unopen video", 2500);
+        return;
+    }
     s.bShuffleUnopenOnly = !s.bShuffleUnopenOnly;
     m_wndPlaylistBar.m_pl.SetUnopenOnly(s.bShuffleUnopenOnly);
-    if (!DisableUnopenWhenExhausted()) {
-        DisplayShuffleStatus();
-    }
+    DisplayShuffleStatus();
 }
 
 void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {

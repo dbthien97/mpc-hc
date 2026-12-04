@@ -571,18 +571,31 @@ void CPlaylist::RecordShuffle(POSITION pos)
     }
 }
 
+bool CPlaylist::HasUnopenedVideo()
+{
+    const auto opened = OpenedShuffleKeys();
+    for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
+        const CPlaylistItem& item = GetAt(p);
+        if (!item.m_fInvalid && item.m_type == CPlaylistItem::file && !opened.count(ShuffleKey(p))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool CPlaylist::IsSmartShuffleEnd()
 {
+    if (m_bUnopenOnly) {
+        return !HasUnopenedVideo();
+    }
     // A Forward operation after Previous must remain possible.
-    if (!m_bUnopenOnly && !m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
+    if (!m_shuffleHistory.empty() && m_shuffleHistoryCursor + 1 < m_shuffleHistory.size()) {
         return false;
     }
-    const auto opened = m_bUnopenOnly ? OpenedShuffleKeys() : std::set<std::wstring>();
     for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
         const CPlaylistItem& item = GetAt(p);
         const auto key = ShuffleKey(p);
-        if (!item.m_fInvalid && (!m_bUnopenOnly || item.m_type == CPlaylistItem::file)
-                && !opened.count(key) && (m_bUnopenOnly || !m_shufflePlayed.count(key))) {
+        if (!item.m_fInvalid && !m_shufflePlayed.count(key)) {
             return false;
         }
     }
