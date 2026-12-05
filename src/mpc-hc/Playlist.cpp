@@ -649,9 +649,9 @@ POSITION CPlaylist::NextSmartShuffle()
         }
     }
 
-    // Protect approximately the last 30% of a completed cycle from immediate
-    // repetition at the beginning of a new cycle (when enough options exist).
-    const size_t avoidCount = candidates.size() * 3 / 10;
+    // Prefer videos outside the most recently played 75% of the playlist.
+    // A complete shuffle cycle still visits every unique video before repeating.
+    const size_t avoidCount = candidates.size() * 3 / 4;
     const size_t recentCount = (std::min)(avoidCount, m_shuffleRecent.size());
     std::set<std::wstring> blocked;
     for (size_t i = m_shuffleRecent.size() - recentCount; i < m_shuffleRecent.size(); ++i) {
@@ -660,6 +660,7 @@ POSITION CPlaylist::NextSmartShuffle()
 
     std::shuffle(candidates.begin(), candidates.end(), m_shuffleRng);
     POSITION fallback = nullptr;
+    size_t fallbackAge = 0;
     POSITION sameAsCurrent = nullptr;
     const std::wstring current = m_pos ? ShuffleKey(m_pos) : std::wstring();
     for (POSITION p : candidates) {
@@ -671,11 +672,14 @@ POSITION CPlaylist::NextSmartShuffle()
             sameAsCurrent = p;
             continue;
         }
-        if (!fallback) {
-            fallback = p;
-        }
         if (!blocked.count(key)) {
             return p;
+        }
+        const auto previous = std::find(m_shuffleRecent.rbegin(), m_shuffleRecent.rend(), key);
+        const size_t age = std::distance(m_shuffleRecent.rbegin(), previous);
+        if (!fallback || age > fallbackAge) {
+            fallback = p;
+            fallbackAge = age;
         }
     }
     return fallback ? fallback : sameAsCurrent;

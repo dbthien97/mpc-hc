@@ -478,9 +478,13 @@ void COSD::DrawMessage()
         rectText.InflateRect(20, 10);
         switch (m_nMessagePos) {
             case OSD_TOPLEFT : {
-                const int bottom = m_rectWnd.bottom - (m_bSeekBarVisible ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
                 const int height = rectText.bottom + 2;
-                rectMessages = CRect(10, bottom - height, std::min((rectText.right + 10), (m_rectWnd.right - 10)), bottom);
+                CRect timeText(0, 0, 0, 0);
+                if (!m_strTime.IsEmpty()) {
+                    m_MemDC.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+                }
+                const int top = 10 + (m_strTime.IsEmpty() ? 0 : timeText.Height() + 24);
+                rectMessages = CRect(10, top, std::min((rectText.right + 10), (m_rectWnd.right - 10)), top + height);
                 break;
             }
             case OSD_TOPRIGHT :
@@ -489,7 +493,7 @@ void COSD::DrawMessage()
                 break;
         }
 
-        if (rectMessages.top < 10 || rectMessages.Width() <= 0) {
+        if (rectMessages.top < 10 || rectMessages.bottom > m_rectWnd.bottom - 10 || rectMessages.Width() <= 0) {
             return;
         }
 
@@ -1124,11 +1128,18 @@ void COSD::DrawWnd()
         const int height = textRect.Height() + 12;
         if (width > 0 && height < canvas.Height() - 20) {
             const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
-            const int top = m_nMessagePos == OSD_TOPLEFT ? canvas.bottom - height - 10 : 10;
-            CRect box(left, top, left + width, top + height);
-            GradientFill(&mdc, &box);
-            box.DeflateRect(10, 5);
-            mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+            int top = 10;
+            if (m_nMessagePos == OSD_TOPLEFT && !m_strTime.IsEmpty()) {
+                CRect timeRect(0, 0, 0, 0);
+                mdc.DrawText(m_strTime, &timeRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+                top += timeRect.Height() + 24;
+            }
+            if (top + height <= canvas.Height() - 10) {
+                CRect box(left, top, left + width, top + height);
+                GradientFill(&mdc, &box);
+                box.DeflateRect(10, 5);
+                mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+            }
         }
     }
 

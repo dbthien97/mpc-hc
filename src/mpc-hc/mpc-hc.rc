@@ -2957,6 +2957,7 @@ BEGIN
                             "Insert deinterlace filter (blend) in capture mode"
     IDS_PLAYLIST_TOGGLE_SHUFFLE "Toggle Playlist Shuffle"
     IDS_PLAYLIST_TOGGLE_UNOPEN "Toggle Unopen Flag"
+    IDS_PLAYLIST_TOGGLE_VIDEO_INDEX "Toggle Video Index"
     IDS_PLAYLIST_GOTO_FILE "Go to File"
     IDS_AUDIOSHIFT_ONOFF    "Toggle Audio Delay"
 END

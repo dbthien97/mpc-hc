@@ -321,6 +321,7 @@
 #define ID_MOUSE_ADD_CMD                5032
 #define ID_PLAYLIST_GOTO_FILE           5034
 #define ID_PLAYLIST_TOGGLE_UNOPEN       5035
+#define ID_PLAYLIST_TOGGLE_VIDEO_INDEX  5036
 #define IDS_FILTER_SETTINGS_CAPTION     7000
 #define IDD_OPEN_DLG                    10000
 #define IDD_MEDIATYPES_DLG              10002
@@ -1772,6 +1773,7 @@
 #define IDS_AG_DEFAULT                  57723
 #define IDS_PLAYLIST_GOTO_FILE          57724
 #define IDS_PLAYLIST_TOGGLE_UNOPEN      57725
+#define IDS_PLAYLIST_TOGGLE_VIDEO_INDEX 57726
 
 // Next default values for new objects
 // 

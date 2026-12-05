@@ -272,7 +272,7 @@ struct AutoChangeFullscreenMode {
     unsigned                    uDelay = 0u;
 };
 
-#define ACCEL_LIST_SIZE 202
+#define ACCEL_LIST_SIZE 256
 
 struct wmcmd_base : public ACCEL {
     BYTE mouse;
@@ -895,6 +895,7 @@ public:
     // Playlist (contex menu)
     bool            bShufflePlaylistItems;
     bool            bShuffleUnopenOnly;
+    bool            bShowPlaylistIndexInOSD;
     bool            bHidePlaylistFullScreen;
 
     // OTHER STATES

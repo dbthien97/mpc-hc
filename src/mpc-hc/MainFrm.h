@@ -732,6 +732,7 @@ public:
     void AddFavorite(bool fDisplayMessage = false, bool fShowDialog = true);
 
     CString GetFileName();
+    CString GetOSDFileName(const CString& name);
     CString GetCaptureTitle();
 
     // shaders
@@ -982,6 +983,7 @@ public:
     afx_msg void OnViewPlaylist();
     afx_msg void OnPlaylistToggleShuffle();
     afx_msg void OnPlaylistToggleUnopen();
+    afx_msg void OnPlaylistToggleVideoIndex();
     afx_msg void OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI);
     void DisplayShuffleStatus();
     bool DisableUnopenWhenExhausted();

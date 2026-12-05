@@ -374,6 +374,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
     ON_COMMAND(ID_PLAYLIST_TOGGLE_UNOPEN, OnPlaylistToggleUnopen)
     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_TOGGLE_UNOPEN, OnUpdatePlaylistToggleUnopen)
+    ON_COMMAND(ID_PLAYLIST_TOGGLE_VIDEO_INDEX, OnPlaylistToggleVideoIndex)
     ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
@@ -7633,7 +7634,7 @@ void CMainFrame::OnViewOSDShowFileName()
     CString strOSD;
     switch (GetPlaybackMode()) {
         case PM_FILE:
-            strOSD = GetFileName();
+            strOSD = GetOSDFileName(GetFileName());
             break;
         case PM_DVD:
             strOSD = _T("DVD");
@@ -7923,9 +7924,15 @@ void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {
 void CMainFrame::DisplayShuffleStatus() {
     const CAppSettings& s = AfxGetAppSettings();
     LPCWSTR message = !s.bShufflePlaylistItems ? L"Shuffle: Off"
-        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen: Yes"
-        : L"Shuffle: On -> Unopen: No";
+        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen"
+        : L"Shuffle: On";
     m_OSD.DisplayMessage(OSD_TOPLEFT, message, 2500);
+}
+
+void CMainFrame::OnPlaylistToggleVideoIndex() {
+    CAppSettings& s = AfxGetAppSettings();
+    s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
+    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
 }
 
 bool CMainFrame::DisableUnopenWhenExhausted() {
@@ -8886,6 +8893,7 @@ void CMainFrame::OnPlayPlay()
                         strOSD.Replace('\\', '/');
                         strOSD = strOSD.Mid(strOSD.ReverseFind('/') + 1);
                     }
+                    strOSD = GetOSDFileName(strOSD);
                 }
             } else if (GetPlaybackMode() == PM_DVD) {
                 strOSD.LoadString(IDS_PLAY_DVD);
@@ -9067,6 +9075,11 @@ void CMainFrame::OnPlayStop(bool is_closing)
         m_fEndOfStream = false;
     }
 
+    if (is_closing || GetLoadState() != MLS::LOADED || IsPlaybackCaptureMode()) {
+        m_OSD.ClearTime();
+    } else if (AfxGetAppSettings().fShowCurrentTimeInOSD) {
+        m_OSD.DisplayTime(m_wndStatusBar.GetStatusTimer());
+    }
     SetPlayState(PS_STOP);
 }
 
@@ -21711,6 +21724,20 @@ CString CMainFrame::GetFileName()
         return pli.m_bYoutubeDL ? path : PathUtils::StripPathOrUrl(path);
     }
     return _T("");
+}
+
+CString CMainFrame::GetOSDFileName(const CString& name)
+{
+    if (!AfxGetAppSettings().bShowPlaylistIndexInOSD || name.IsEmpty()) {
+        return name;
+    }
+    const int index = m_wndPlaylistBar.GetSelIdx();
+    if (index < 0) {
+        return name;
+    }
+    CString indexedName;
+    indexedName.Format(_T("%d. %s"), index + 1, name.GetString());
+    return indexedName;
 }
 
 CString CMainFrame::GetCaptureTitle()
