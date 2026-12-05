@@ -1,0 +1,300 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index b28bf9f..3e73f68 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -219,6 +219,7 @@ CAppSettings::CAppSettings()
+     , bSubSaveExternalStyleFile(false)
+     , bShufflePlaylistItems(false)
+     , bShuffleUnopenOnly(false)
++    , bShowPlaylistIndexInOSD(false)
+     , bHidePlaylistFullScreen(false)
+     , nLastWindowType(SIZE_RESTORED)
+     , nLastUsedPage(0)
+@@ -757,6 +758,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
+ 
+     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
+     { ID_PLAYLIST_TOGGLE_UNOPEN,            0, 0,                 IDS_PLAYLIST_TOGGLE_UNOPEN },
++    { ID_PLAYLIST_TOGGLE_VIDEO_INDEX,       0, 0,                 IDS_PLAYLIST_TOGGLE_VIDEO_INDEX },
+     { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
+     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
+ };
+@@ -989,6 +991,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
+ 
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, bShufflePlaylistItems);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, bShuffleUnopenOnly);
++    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWPLAYLISTINDEXINOSD, bShowPlaylistIndexInOSD);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, bRememberPlaylistItems);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, bHidePlaylistFullScreen);
+     pApp->WriteProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, bFavRememberPos);
+@@ -1800,6 +1803,7 @@ void CAppSettings::LoadSettings()
+ 
+     bShufflePlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEPLAYLISTITEMS, FALSE);
+     bShuffleUnopenOnly = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHUFFLEUNOPENONLY, FALSE);
++    bShowPlaylistIndexInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWPLAYLISTINDEXINOSD, FALSE);
+     bRememberPlaylistItems = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_REMEMBERPLAYLISTITEMS, TRUE);
+     bHidePlaylistFullScreen = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_HIDEPLAYLISTFULLSCREEN, FALSE);
+     bFavRememberPos = !!pApp->GetProfileInt(IDS_R_FAVORITES, IDS_RS_FAV_REMEMBERPOS, TRUE);
+diff --git a/src/mpc-hc/AppSettings.h b/src/mpc-hc/AppSettings.h
+index 96fffbd..bc45295 100644
+--- a/src/mpc-hc/AppSettings.h
++++ b/src/mpc-hc/AppSettings.h
+@@ -272,7 +272,7 @@ struct AutoChangeFullscreenMode {
+     unsigned                    uDelay = 0u;
+ };
+ 
+-#define ACCEL_LIST_SIZE 202
++#define ACCEL_LIST_SIZE 256
+ 
+ struct wmcmd_base : public ACCEL {
+     BYTE mouse;
+@@ -895,6 +895,7 @@ public:
+     // Playlist (contex menu)
+     bool            bShufflePlaylistItems;
+     bool            bShuffleUnopenOnly;
++    bool            bShowPlaylistIndexInOSD;
+     bool            bHidePlaylistFullScreen;
+ 
+     // OTHER STATES
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 4a547dd..6827220 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -374,6 +374,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
+     ON_COMMAND(ID_PLAYLIST_TOGGLE_SHUFFLE, OnPlaylistToggleShuffle)
+     ON_COMMAND(ID_PLAYLIST_TOGGLE_UNOPEN, OnPlaylistToggleUnopen)
+     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_TOGGLE_UNOPEN, OnUpdatePlaylistToggleUnopen)
++    ON_COMMAND(ID_PLAYLIST_TOGGLE_VIDEO_INDEX, OnPlaylistToggleVideoIndex)
+     ON_COMMAND(ID_PLAYLIST_GOTO_FILE, OnPlaylistGotoFile)
+     ON_UPDATE_COMMAND_UI(ID_PLAYLIST_GOTO_FILE, OnUpdatePlaylistGotoFile)
+     ON_COMMAND(ID_VIEW_EDITLISTEDITOR, OnViewEditListEditor)
+@@ -7633,7 +7634,7 @@ void CMainFrame::OnViewOSDShowFileName()
+     CString strOSD;
+     switch (GetPlaybackMode()) {
+         case PM_FILE:
+-            strOSD = GetFileName();
++            strOSD = GetOSDFileName(GetFileName());
+             break;
+         case PM_DVD:
+             strOSD = _T("DVD");
+@@ -7923,11 +7924,17 @@ void CMainFrame::OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI) {
+ void CMainFrame::DisplayShuffleStatus() {
+     const CAppSettings& s = AfxGetAppSettings();
+     LPCWSTR message = !s.bShufflePlaylistItems ? L"Shuffle: Off"
+-        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen: Yes"
+-        : L"Shuffle: On -> Unopen: No";
++        : s.bShuffleUnopenOnly ? L"Shuffle: On -> Unopen"
++        : L"Shuffle: On";
+     m_OSD.DisplayMessage(OSD_TOPLEFT, message, 2500);
+ }
+ 
++void CMainFrame::OnPlaylistToggleVideoIndex() {
++    CAppSettings& s = AfxGetAppSettings();
++    s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
++    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
++}
++
+ bool CMainFrame::DisableUnopenWhenExhausted() {
+     CAppSettings& s = AfxGetAppSettings();
+     if (!s.bShufflePlaylistItems || !s.bShuffleUnopenOnly || !m_wndPlaylistBar.m_pl.IsSmartShuffleEnd()) {
+@@ -8886,6 +8893,7 @@ void CMainFrame::OnPlayPlay()
+                         strOSD.Replace('\\', '/');
+                         strOSD = strOSD.Mid(strOSD.ReverseFind('/') + 1);
+                     }
++                    strOSD = GetOSDFileName(strOSD);
+                 }
+             } else if (GetPlaybackMode() == PM_DVD) {
+                 strOSD.LoadString(IDS_PLAY_DVD);
+@@ -9067,6 +9075,11 @@ void CMainFrame::OnPlayStop(bool is_closing)
+         m_fEndOfStream = false;
+     }
+ 
++    if (is_closing || GetLoadState() != MLS::LOADED || IsPlaybackCaptureMode()) {
++        m_OSD.ClearTime();
++    } else if (AfxGetAppSettings().fShowCurrentTimeInOSD) {
++        m_OSD.DisplayTime(m_wndStatusBar.GetStatusTimer());
++    }
+     SetPlayState(PS_STOP);
+ }
+ 
+@@ -21713,6 +21726,20 @@ CString CMainFrame::GetFileName()
+     return _T("");
+ }
+ 
++CString CMainFrame::GetOSDFileName(const CString& name)
++{
++    if (!AfxGetAppSettings().bShowPlaylistIndexInOSD || name.IsEmpty()) {
++        return name;
++    }
++    const int index = m_wndPlaylistBar.GetSelIdx();
++    if (index < 0) {
++        return name;
++    }
++    CString indexedName;
++    indexedName.Format(_T("%d. %s"), index + 1, name.GetString());
++    return indexedName;
++}
++
+ CString CMainFrame::GetCaptureTitle()
+ {
+     CString title;
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index 511c924..ed973f1 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -732,6 +732,7 @@ public:
+     void AddFavorite(bool fDisplayMessage = false, bool fShowDialog = true);
+ 
+     CString GetFileName();
++    CString GetOSDFileName(const CString& name);
+     CString GetCaptureTitle();
+ 
+     // shaders
+@@ -982,6 +983,7 @@ public:
+     afx_msg void OnViewPlaylist();
+     afx_msg void OnPlaylistToggleShuffle();
+     afx_msg void OnPlaylistToggleUnopen();
++    afx_msg void OnPlaylistToggleVideoIndex();
+     afx_msg void OnUpdatePlaylistToggleUnopen(CCmdUI* pCmdUI);
+     void DisplayShuffleStatus();
+     bool DisableUnopenWhenExhausted();
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index bd584eb..f3d7947 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -478,9 +478,13 @@ void COSD::DrawMessage()
+         rectText.InflateRect(20, 10);
+         switch (m_nMessagePos) {
+             case OSD_TOPLEFT : {
+-                const int bottom = m_rectWnd.bottom - (m_bSeekBarVisible ? m_DPIHelper.ScaleY(SEEKBAR_HEIGHT) : 0) - 10;
+                 const int height = rectText.bottom + 2;
+-                rectMessages = CRect(10, bottom - height, std::min((rectText.right + 10), (m_rectWnd.right - 10)), bottom);
++                CRect timeText(0, 0, 0, 0);
++                if (!m_strTime.IsEmpty()) {
++                    m_MemDC.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                }
++                const int top = 10 + (m_strTime.IsEmpty() ? 0 : timeText.Height() + 24);
++                rectMessages = CRect(10, top, std::min((rectText.right + 10), (m_rectWnd.right - 10)), top + height);
+                 break;
+             }
+             case OSD_TOPRIGHT :
+@@ -489,7 +493,7 @@ void COSD::DrawMessage()
+                 break;
+         }
+ 
+-        if (rectMessages.top < 10 || rectMessages.Width() <= 0) {
++        if (rectMessages.top < 10 || rectMessages.bottom > m_rectWnd.bottom - 10 || rectMessages.Width() <= 0) {
+             return;
+         }
+ 
+@@ -1124,11 +1128,18 @@ void COSD::DrawWnd()
+         const int height = textRect.Height() + 12;
+         if (width > 0 && height < canvas.Height() - 20) {
+             const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
+-            const int top = m_nMessagePos == OSD_TOPLEFT ? canvas.bottom - height - 10 : 10;
+-            CRect box(left, top, left + width, top + height);
+-            GradientFill(&mdc, &box);
+-            box.DeflateRect(10, 5);
+-            mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
++            int top = 10;
++            if (m_nMessagePos == OSD_TOPLEFT && !m_strTime.IsEmpty()) {
++                CRect timeRect(0, 0, 0, 0);
++                mdc.DrawText(m_strTime, &timeRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                top += timeRect.Height() + 24;
++            }
++            if (top + height <= canvas.Height() - 10) {
++                CRect box(left, top, left + width, top + height);
++                GradientFill(&mdc, &box);
++                box.DeflateRect(10, 5);
++                mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
++            }
+         }
+     }
+ 
+diff --git a/src/mpc-hc/Playlist.cpp b/src/mpc-hc/Playlist.cpp
+index ce9f897..6548d01 100644
+--- a/src/mpc-hc/Playlist.cpp
++++ b/src/mpc-hc/Playlist.cpp
+@@ -649,9 +649,9 @@ POSITION CPlaylist::NextSmartShuffle()
+         }
+     }
+ 
+-    // Protect approximately the last 30% of a completed cycle from immediate
+-    // repetition at the beginning of a new cycle (when enough options exist).
+-    const size_t avoidCount = candidates.size() * 3 / 10;
++    // Prefer videos outside the most recently played 75% of the playlist.
++    // A complete shuffle cycle still visits every unique video before repeating.
++    const size_t avoidCount = candidates.size() * 3 / 4;
+     const size_t recentCount = (std::min)(avoidCount, m_shuffleRecent.size());
+     std::set<std::wstring> blocked;
+     for (size_t i = m_shuffleRecent.size() - recentCount; i < m_shuffleRecent.size(); ++i) {
+@@ -660,6 +660,7 @@ POSITION CPlaylist::NextSmartShuffle()
+ 
+     std::shuffle(candidates.begin(), candidates.end(), m_shuffleRng);
+     POSITION fallback = nullptr;
++    size_t fallbackAge = 0;
+     POSITION sameAsCurrent = nullptr;
+     const std::wstring current = m_pos ? ShuffleKey(m_pos) : std::wstring();
+     for (POSITION p : candidates) {
+@@ -671,12 +672,15 @@ POSITION CPlaylist::NextSmartShuffle()
+             sameAsCurrent = p;
+             continue;
+         }
+-        if (!fallback) {
+-            fallback = p;
+-        }
+         if (!blocked.count(key)) {
+             return p;
+         }
++        const auto previous = std::find(m_shuffleRecent.rbegin(), m_shuffleRecent.rend(), key);
++        const size_t age = std::distance(m_shuffleRecent.rbegin(), previous);
++        if (!fallback || age > fallbackAge) {
++            fallback = p;
++            fallbackAge = age;
++        }
+     }
+     return fallback ? fallback : sameAsCurrent;
+ }
+diff --git a/src/mpc-hc/SettingsDefines.h b/src/mpc-hc/SettingsDefines.h
+index 682b910..5e17ae6 100644
+--- a/src/mpc-hc/SettingsDefines.h
++++ b/src/mpc-hc/SettingsDefines.h
+@@ -224,6 +224,7 @@
+ #define IDS_RS_DSVIDEORENDERERTYPE          _T("DSVidRen")
+ #define IDS_RS_SHUFFLEPLAYLISTITEMS         _T("ShufflePlaylistItems")
+ #define IDS_RS_SHUFFLEUNOPENONLY            _T("ShuffleUnopenOnly")
++#define IDS_RS_SHOWPLAYLISTINDEXINOSD       _T("ShowPlaylistIndexInOSD")
+ #define IDS_RS_REMEMBERPLAYLISTITEMS        _T("RememberPlaylistItems")
+ #define IDS_RS_HIDEPLAYLISTFULLSCREEN       _T("HidePlaylistFullScreen")
+ #define IDS_RS_APSURACEFUSAGE               _T("APSurfaceUsage")
+diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
+index 8fff0de..660cd00 100644
+--- a/src/mpc-hc/mpc-hc.rc
++++ b/src/mpc-hc/mpc-hc.rc
+@@ -2957,6 +2957,7 @@ BEGIN
+                             "Insert deinterlace filter (blend) in capture mode"
+     IDS_PLAYLIST_TOGGLE_SHUFFLE "Toggle Playlist Shuffle"
+     IDS_PLAYLIST_TOGGLE_UNOPEN "Toggle Unopen Flag"
++    IDS_PLAYLIST_TOGGLE_VIDEO_INDEX "Toggle Video Index"
+     IDS_PLAYLIST_GOTO_FILE "Go to File"
+     IDS_AUDIOSHIFT_ONOFF    "Toggle Audio Delay"
+ END
+diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
+index d78bc30..7fed3bb 100644
+--- a/src/mpc-hc/resource.h
++++ b/src/mpc-hc/resource.h
+@@ -321,6 +321,7 @@
+ #define ID_MOUSE_ADD_CMD                5032
+ #define ID_PLAYLIST_GOTO_FILE           5034
+ #define ID_PLAYLIST_TOGGLE_UNOPEN       5035
++#define ID_PLAYLIST_TOGGLE_VIDEO_INDEX  5036
+ #define IDS_FILTER_SETTINGS_CAPTION     7000
+ #define IDD_OPEN_DLG                    10000
+ #define IDD_MEDIATYPES_DLG              10002
+@@ -1772,6 +1773,7 @@
+ #define IDS_AG_DEFAULT                  57723
+ #define IDS_PLAYLIST_GOTO_FILE          57724
+ #define IDS_PLAYLIST_TOGGLE_UNOPEN      57725
++#define IDS_PLAYLIST_TOGGLE_VIDEO_INDEX 57726
+ 
+ // Next default values for new objects
+ // 
