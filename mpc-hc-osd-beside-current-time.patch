@@ -1,0 +1,49 @@
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index f3d7947..37819fa 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -479,12 +479,17 @@ void COSD::DrawMessage()
+         switch (m_nMessagePos) {
+             case OSD_TOPLEFT : {
+                 const int height = rectText.bottom + 2;
+-                CRect timeText(0, 0, 0, 0);
++                int left = 10;
+                 if (!m_strTime.IsEmpty()) {
++                    CRect timeText(0, 0, 0, 0);
+                     m_MemDC.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                    const int timeWidth = timeText.Width() + 20;
++                    if (timeWidth <= m_rectWnd.Width() - 20 && timeText.Height() + 20 <= m_rectWnd.Height() - 20) {
++                        left += timeWidth + 8;
++                    }
+                 }
+-                const int top = 10 + (m_strTime.IsEmpty() ? 0 : timeText.Height() + 24);
+-                rectMessages = CRect(10, top, std::min((rectText.right + 10), (m_rectWnd.right - 10)), top + height);
++                const int right = (std::min)(left + static_cast<int>(rectText.right), static_cast<int>(m_rectWnd.right) - 10);
++                rectMessages = CRect(left, 10, right, 10 + height);
+                 break;
+             }
+             case OSD_TOPRIGHT :
+@@ -1127,15 +1132,18 @@ void COSD::DrawWnd()
+         const int width = std::min(textRect.Width() + 20, canvas.Width() - 20);
+         const int height = textRect.Height() + 12;
+         if (width > 0 && height < canvas.Height() - 20) {
+-            const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
+-            int top = 10;
++            int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
+             if (m_nMessagePos == OSD_TOPLEFT && !m_strTime.IsEmpty()) {
+                 CRect timeRect(0, 0, 0, 0);
+                 mdc.DrawText(m_strTime, &timeRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+-                top += timeRect.Height() + 24;
++                const int timeWidth = timeRect.Width() + 20;
++                if (timeWidth <= canvas.Width() - 20 && timeRect.Height() + 20 <= canvas.Height() - 20) {
++                    left += timeWidth + 8;
++                }
+             }
+-            if (top + height <= canvas.Height() - 10) {
+-                CRect box(left, top, left + width, top + height);
++            const int messageWidth = (std::min)(width, canvas.right - left - 10);
++            if (messageWidth > 0 && 10 + height <= canvas.Height() - 10) {
++                CRect box(left, 10, left + messageWidth, 10 + height);
+                 GradientFill(&mdc, &box);
+                 box.DeflateRect(10, 5);
+                 mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
