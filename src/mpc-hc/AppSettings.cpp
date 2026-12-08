@@ -56,6 +56,7 @@ CAppSettings::CAppSettings()
     , fTrayIcon(false)
     , fShowOSD(true)
     , fShowCurrentTimeInOSD(false)
+    , bShowClockInOSD(false)
     , nOSDTransparency(64)
     , nOSDBorder(1)
     , fLimitWindowProportions(false)
@@ -759,6 +760,7 @@ static constexpr wmcmd_base default_wmcmds[] = {
     { ID_PLAYLIST_TOGGLE_SHUFFLE,           0, 0,                 IDS_PLAYLIST_TOGGLE_SHUFFLE },
     { ID_PLAYLIST_TOGGLE_UNOPEN,            0, 0,                 IDS_PLAYLIST_TOGGLE_UNOPEN },
     { ID_PLAYLIST_TOGGLE_VIDEO_INDEX,       0, 0,                 IDS_PLAYLIST_TOGGLE_VIDEO_INDEX },
+    { ID_VIEW_OSD_TOGGLE_CLOCK,             0, 0,                 IDS_VIEW_OSD_TOGGLE_CLOCK },
     { ID_PLAYLIST_GOTO_FILE,                0, 0,                 IDS_PLAYLIST_GOTO_FILE },
     { ID_AUDIOSHIFT_ONOFF,                  0, 0,                 IDS_AUDIOSHIFT_ONOFF },
 };
@@ -1116,6 +1118,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
 
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, fShowOSD);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, fShowCurrentTimeInOSD);
+    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, bShowClockInOSD);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, nOSDTransparency);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_BORDER, nOSDBorder);
 
@@ -2129,6 +2132,7 @@ void CAppSettings::LoadSettings()
 
     fShowOSD              = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, TRUE);
     fShowCurrentTimeInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, FALSE);
+    bShowClockInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, FALSE);
 
     nOSDTransparency      = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, 64);
     nOSDBorder            = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_BORDER, 1);

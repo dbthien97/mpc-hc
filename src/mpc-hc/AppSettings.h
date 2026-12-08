@@ -585,6 +585,7 @@ public:
     bool            fTrayIcon;
     bool            fShowOSD;
     bool            fShowCurrentTimeInOSD;
+    bool            bShowClockInOSD;
     int             nOSDTransparency;
     int             nOSDBorder;
 

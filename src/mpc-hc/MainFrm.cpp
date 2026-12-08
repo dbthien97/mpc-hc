@@ -521,6 +521,7 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(ID_POSTSIZE_SHADERS_TOGGLE, OnShaderToggle2)
     ON_UPDATE_COMMAND_UI(ID_VIEW_OSD_DISPLAY_TIME, OnUpdateViewOSDDisplayTime)
     ON_COMMAND(ID_VIEW_OSD_DISPLAY_TIME, OnViewOSDDisplayTime)
+    ON_COMMAND(ID_VIEW_OSD_TOGGLE_CLOCK, OnViewOSDToggleClock)
     ON_UPDATE_COMMAND_UI(ID_VIEW_OSD_SHOW_FILENAME, OnUpdateViewOSDShowFileName)
     ON_COMMAND(ID_VIEW_OSD_SHOW_FILENAME, OnViewOSDShowFileName)
     ON_COMMAND(ID_D3DFULLSCREEN_TOGGLE, OnD3DFullscreenToggle)
@@ -1018,6 +1019,9 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
     // Create OSD Window
     CreateOSDBar();
+    if (s.bShowClockInOSD) {
+        SetTimer(TIMER_OSD_CLOCK, 1000, nullptr);
+    }
 
     // Create Preview Window
     if (s.fSeekPreview) {
@@ -1212,6 +1216,7 @@ void CMainFrame::OnMeasureItem(int nIDCtl, LPMEASUREITEMSTRUCT lpMeasureItemStru
 
 void CMainFrame::OnDestroy()
 {
+    KillTimer(TIMER_OSD_CLOCK);
     if (m_pGoToFileDlg && ::IsWindow(m_pGoToFileDlg->GetSafeHwnd())) {
         m_pGoToFileDlg->DestroyWindow();
     }
@@ -2158,6 +2163,9 @@ double g_dRate = 1.0;
 void CMainFrame::OnTimer(UINT_PTR nIDEvent)
 {
     switch (nIDEvent) {
+        case TIMER_OSD_CLOCK:
+            UpdateOSDClock();
+            break;
         case TIMER_WINDOW_FULLSCREEN:
             if (AfxGetAppSettings().iFullscreenDelay > 0 && IsWindows8OrGreater()) {//DWMWA_CLOAK not supported on 7
                 BOOL setEnabled = FALSE;
@@ -7621,6 +7629,32 @@ void CMainFrame::OnViewOSDDisplayTime()
     }
 
     OnTimer(TIMER_STREAMPOSPOLLER2);
+}
+
+void CMainFrame::UpdateOSDClock()
+{
+    if (!AfxGetAppSettings().bShowClockInOSD) {
+        return;
+    }
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    CString clockText;
+    clockText.Format(_T("%02d:%02d"), static_cast<int>(now.wHour), static_cast<int>(now.wMinute));
+    m_OSD.DisplayClock(clockText);
+}
+
+void CMainFrame::OnViewOSDToggleClock()
+{
+    CAppSettings& s = AfxGetAppSettings();
+    s.bShowClockInOSD = !s.bShowClockInOSD;
+    if (s.bShowClockInOSD) {
+        SetTimer(TIMER_OSD_CLOCK, 1000, nullptr);
+        UpdateOSDClock();
+    } else {
+        KillTimer(TIMER_OSD_CLOCK);
+        m_OSD.ClearClock();
+    }
+    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowClockInOSD ? L"Clock: On" : L"Clock: Off", 2500);
 }
 
 void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)

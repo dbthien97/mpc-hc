@@ -120,6 +120,7 @@ class COSD : public CWnd
 
     CString         m_strMessage;
     CString         m_strTime;
+    CString         m_strClock;
     OSD_MESSAGEPOS     m_nMessagePos = OSD_NOMESSAGE;
     std::list<CString> m_debugMessages;
 
@@ -130,6 +131,7 @@ class COSD : public CWnd
     CRect          m_MainWndRectCached;
     CString        m_strMessageCached;
     CString        m_strTimeCached;
+    CString        m_strClockCached;
     OSD_MESSAGEPOS m_nMessagePosCached = OSD_NOMESSAGE;
     CString        m_OSD_FontCached;
     int            m_FontSizeCached = 0;
@@ -177,6 +179,8 @@ public:
     void DisplayTime(CStringW strTime);
 
     void ClearTime();
+    void DisplayClock(CStringW strClock);
+    void ClearClock();
 
     void HideMessage(bool hide);
     void EnableShowMessage(bool bValue = true) { m_bShowMessage = bValue; };
@@ -221,6 +225,7 @@ private:
     void InvalidateBitmapOSD();
     void DrawMessage();
     void DrawTime();
+    void DrawClock();
     void DrawDebug();
 
     void Reset();

@@ -322,6 +322,7 @@
 #define ID_PLAYLIST_GOTO_FILE           5034
 #define ID_PLAYLIST_TOGGLE_UNOPEN       5035
 #define ID_PLAYLIST_TOGGLE_VIDEO_INDEX  5036
+#define ID_VIEW_OSD_TOGGLE_CLOCK        5037
 #define IDS_FILTER_SETTINGS_CAPTION     7000
 #define IDD_OPEN_DLG                    10000
 #define IDD_MEDIATYPES_DLG              10002
@@ -1774,6 +1775,7 @@
 #define IDS_PLAYLIST_GOTO_FILE          57724
 #define IDS_PLAYLIST_TOGGLE_UNOPEN      57725
 #define IDS_PLAYLIST_TOGGLE_VIDEO_INDEX 57726
+#define IDS_VIEW_OSD_TOGGLE_CLOCK       57727
 
 // Next default values for new objects
 // 

@@ -235,6 +235,8 @@ void COSD::Reset()
     m_strMessage.Empty();
     m_strTime.Empty();
     m_strTimeCached.Empty();
+    m_strClock.Empty();
+    m_strClockCached.Empty();
 
     m_SeekbarFont.DeleteObject();
 
@@ -479,12 +481,7 @@ void COSD::DrawMessage()
         switch (m_nMessagePos) {
             case OSD_TOPLEFT : {
                 const int height = rectText.bottom + 2;
-                CRect timeText(0, 0, 0, 0);
-                if (!m_strTime.IsEmpty()) {
-                    m_MemDC.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
-                }
-                const int top = 10 + (m_strTime.IsEmpty() ? 0 : timeText.Height() + 24);
-                rectMessages = CRect(10, top, std::min((rectText.right + 10), (m_rectWnd.right - 10)), top + height);
+                rectMessages = CRect(10, 10, std::min((rectText.right + 10), (m_rectWnd.right - 10)), 10 + height);
                 break;
             }
             case OSD_TOPRIGHT :
@@ -544,11 +541,40 @@ void COSD::DrawTime()
         return;
     }
 
-    CRect box(10, 10, 10 + width, 10 + height);
+    int top = 10;
+    if (m_nMessagePos == OSD_TOPLEFT && !m_strMessage.IsEmpty()) {
+        CRect messageText(0, 0, 0, 0);
+        m_MemDC.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+        top += messageText.Height() + 18;
+    }
+    if (top + height > m_rectWnd.Height() - 10) {
+        return;
+    }
+    CRect box(10, top, 10 + width, top + height);
     SimpleFill(&m_MemDC, &box);
     box.DeflateRect(10, 5);
     m_MemDC.SetTextColor(m_colors[OSD_TEXT]);
     m_MemDC.DrawText(m_strTime, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+}
+
+void COSD::DrawClock()
+{
+    if (m_strClock.IsEmpty() || !m_BitmapInfo.bmBits) {
+        return;
+    }
+    m_MemDC.SelectObject(m_MainFont);
+    CRect textRect(0, 0, 0, 0);
+    m_MemDC.DrawText(m_strClock, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    const int width = textRect.Width() + 20;
+    const int height = textRect.Height() + 20;
+    if (width > m_rectWnd.Width() - 8 || height > m_rectWnd.Height() - 8) {
+        return;
+    }
+    CRect box(4, m_rectWnd.bottom - height - 4, 4 + width, m_rectWnd.bottom - 4);
+    SimpleFill(&m_MemDC, &box);
+    box.DeflateRect(10, 5);
+    m_MemDC.SetTextColor(m_colors[OSD_TEXT]);
+    m_MemDC.DrawText(m_strClock, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 }
 
 void COSD::DrawDebug()
@@ -602,6 +628,7 @@ void COSD::InvalidateBitmapOSD()
 
     DrawMessage();
     DrawTime();
+    DrawClock();
     DrawDebug();
 
     if (m_pVMB) {
@@ -817,8 +844,8 @@ void COSD::ClearMessage(bool hide, bool repaint)
         m_nMessagePos = OSD_NOMESSAGE;
     }
 
-    if (!hide && !m_strTime.IsEmpty() && (m_pMFVMB || m_OSDType == OSD_TYPE_GDI)) {
-        if (m_pMFVMB) {
+    if (!hide && (!m_strTime.IsEmpty() || !m_strClock.IsEmpty()) && (m_pVMB || m_pMFVMB || m_OSDType == OSD_TYPE_GDI)) {
+        if (m_pVMB || m_pMFVMB) {
             InvalidateBitmapOSD();
         } else {
             DrawWnd();
@@ -889,6 +916,44 @@ void COSD::ClearTime() {
     }
     m_strTime.Empty();
     if (m_pMFVMB) {
+        InvalidateBitmapOSD();
+    } else if (m_OSDType == OSD_TYPE_GDI) {
+        DrawWnd();
+    }
+}
+
+void COSD::DisplayClock(CStringW strClock) {
+    if (!m_bShowMessage || NeedsHiding() || m_strClock == strClock) {
+        return;
+    }
+    const CAppSettings& s = AfxGetAppSettings();
+    if (!m_FontSize) {
+        m_FontSize = s.nOSDSize;
+    }
+    if (m_OSD_Font.IsEmpty()) {
+        m_OSD_Font = s.strOSDFont;
+    }
+    if (m_OSD_FontCached != m_OSD_Font || m_FontSizeCached != m_FontSize
+            || !m_MainFont.GetSafeHandle()) {
+        CreateFontInternal();
+        m_OSD_FontCached = m_OSD_Font;
+        m_FontSizeCached = m_FontSize;
+    }
+    m_strClock = strClock;
+    if (m_pVMB || m_pMFVMB) {
+        InvalidateBitmapOSD();
+    } else if (m_OSDType == OSD_TYPE_GDI) {
+        SetWindowPos(m_pWndInsertAfter, 0, 0, 0, 0, m_nDEFFLAGS | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+        DrawWnd();
+    }
+}
+
+void COSD::ClearClock() {
+    if (m_strClock.IsEmpty()) {
+        return;
+    }
+    m_strClock.Empty();
+    if (m_pVMB || m_pMFVMB) {
         InvalidateBitmapOSD();
     } else if (m_OSDType == OSD_TYPE_GDI) {
         DrawWnd();
@@ -1067,7 +1132,7 @@ void COSD::DrawWnd()
 {
     CAutoLock Lock(&m_Lock);
 
-    if ((m_nMessagePos == OSD_NOMESSAGE && m_strTime.IsEmpty()) || NeedsHiding()) {
+    if ((m_nMessagePos == OSD_NOMESSAGE && m_strTime.IsEmpty() && m_strClock.IsEmpty()) || NeedsHiding()) {
         if (IsWindowVisible()) {
             ShowWindow(SW_HIDE);
         }
@@ -1081,6 +1146,7 @@ void COSD::DrawWnd()
     if (m_MainWndRectCached == m_MainWndRect
             && m_strMessageCached == m_strMessage
             && m_strTimeCached == m_strTime
+            && m_strClockCached == m_strClock
             && m_nMessagePosCached == m_nMessagePos
             && m_OSD_FontCached == m_OSD_Font
             && m_FontSizeCached == m_FontSize) {
@@ -1090,6 +1156,7 @@ void COSD::DrawWnd()
     m_MainWndRectCached = m_MainWndRect;
     m_strMessageCached = m_strMessage;
     m_strTimeCached = m_strTime;
+    m_strClockCached = m_strClock;
     m_nMessagePosCached = m_nMessagePos;
 
     if (m_OSD_FontCached != m_OSD_Font
@@ -1128,14 +1195,8 @@ void COSD::DrawWnd()
         const int height = textRect.Height() + 12;
         if (width > 0 && height < canvas.Height() - 20) {
             const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
-            int top = 10;
-            if (m_nMessagePos == OSD_TOPLEFT && !m_strTime.IsEmpty()) {
-                CRect timeRect(0, 0, 0, 0);
-                mdc.DrawText(m_strTime, &timeRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
-                top += timeRect.Height() + 24;
-            }
-            if (top + height <= canvas.Height() - 10) {
-                CRect box(left, top, left + width, top + height);
+            if (10 + height <= canvas.Height() - 10) {
+                CRect box(left, 10, left + width, 10 + height);
                 GradientFill(&mdc, &box);
                 box.DeflateRect(10, 5);
                 mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
@@ -1149,10 +1210,31 @@ void COSD::DrawWnd()
         const int width = textRect.Width() + 20;
         const int height = textRect.Height() + 20;
         if (width <= canvas.Width() - 20 && height <= canvas.Height() - 20) {
-            CRect box(10, 10, 10 + width, 10 + height);
+            int top = 10;
+            if (m_nMessagePos == OSD_TOPLEFT && !m_strMessage.IsEmpty()) {
+                CRect messageText(0, 0, 0, 0);
+                mdc.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+                top += messageText.Height() + 18;
+            }
+            if (top + height <= canvas.Height() - 10) {
+                CRect box(10, top, 10 + width, top + height);
+                GradientFill(&mdc, &box);
+                box.DeflateRect(10, 5);
+                mdc.DrawText(m_strTime, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            }
+        }
+    }
+
+    if (!m_strClock.IsEmpty()) {
+        CRect textRect(0, 0, 0, 0);
+        mdc.DrawText(m_strClock, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+        const int width = textRect.Width() + 20;
+        const int height = textRect.Height() + 20;
+        if (width <= canvas.Width() - 8 && height <= canvas.Height() - 8) {
+            CRect box(4, canvas.bottom - height - 4, 4 + width, canvas.bottom - 4);
             GradientFill(&mdc, &box);
             box.DeflateRect(10, 5);
-            mdc.DrawText(m_strTime, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+            mdc.DrawText(m_strClock, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
         }
     }
 

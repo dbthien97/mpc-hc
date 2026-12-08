@@ -221,6 +221,7 @@ private:
         TIMER_HIDER,
         TIMER_WINDOW_FULLSCREEN,
         TIMER_DELAYEDSEEK,
+        TIMER_OSD_CLOCK,
         TIMER_ONETIME_START,
         TIMER_ONETIME_END = TIMER_ONETIME_START + 127,
     };
@@ -1112,6 +1113,8 @@ public:
 	afx_msg void OnShaderToggle2();
     afx_msg void OnUpdateViewOSDDisplayTime(CCmdUI* pCmdUI);
     afx_msg void OnViewOSDDisplayTime();
+    afx_msg void OnViewOSDToggleClock();
+    void UpdateOSDClock();
     afx_msg void OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI);
     afx_msg void OnViewOSDShowFileName();
     afx_msg void OnD3DFullscreenToggle();
