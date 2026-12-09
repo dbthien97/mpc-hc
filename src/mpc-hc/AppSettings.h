@@ -445,6 +445,9 @@ public:
         title = r.title;
         lastOpened = r.lastOpened;
         filePosition = r.filePosition;
+        panScanZoomX = r.panScanZoomX;
+        panScanZoomY = r.panScanZoomY;
+        hasPanScanZoom = r.hasPanScanZoom;
         DVDPosition = r.DVDPosition;
         fns.RemoveAll();
         subs.RemoveAll();
@@ -465,6 +468,9 @@ public:
     CString cue;
     CAtlList<CString> subs;
     REFERENCE_TIME filePosition=0;
+    double panScanZoomX = 1.0;
+    double panScanZoomY = 1.0;
+    bool hasPanScanZoom = false;
     DVD_POSITION DVDPosition = {};
     ABRepeat abRepeat;
     int AudioTrackIndex = -1;
@@ -524,6 +530,8 @@ class CAppSettings
         bool GetCurrentIndex(size_t& idx);
         void UpdateCurrentFilePosition(REFERENCE_TIME time, bool forcePersist = false);
         REFERENCE_TIME GetCurrentFilePosition();
+        void UpdateCurrentPanScanZoom(double zoomX, double zoomY);
+        bool GetCurrentPanScanZoom(double& zoomX, double& zoomY);
         ABRepeat GetCurrentABRepeat();
         void UpdateCurrentDVDTimecode(DVD_HMSF_TIMECODE *time);
         void UpdateCurrentDVDTitle(DWORD title);

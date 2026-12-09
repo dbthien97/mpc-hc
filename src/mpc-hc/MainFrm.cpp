@@ -4104,6 +4104,13 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
     }
     m_wndPlaylistBar.MarkCurOpened();
 
+    if (s.fKeepHistory && GetPlaybackMode() == PM_FILE && !m_fAudioOnly) {
+        // File-specific zoom takes precedence over the previous video's zoom.
+        m_ZoomX = m_ZoomY = 1.0;
+        s.MRU.GetCurrentPanScanZoom(m_ZoomX, m_ZoomY);
+        MoveVideoWindow();
+    }
+
     // process /pns command-line arg, then discard it
     ApplyPanNScanPresetString();
 
@@ -7654,7 +7661,6 @@ void CMainFrame::OnViewOSDToggleClock()
         KillTimer(TIMER_OSD_CLOCK);
         m_OSD.ClearClock();
     }
-    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowClockInOSD ? L"Clock: On" : L"Clock: Off", 2500);
 }
 
 void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)
@@ -8377,6 +8383,9 @@ void CMainFrame::OnViewPanNScan(UINT nID)
         return;
     }
 
+    const double previousZoomX = m_ZoomX;
+    const double previousZoomY = m_ZoomY;
+
     int x = 0, y = 0;
     int dx = 0, dy = 0;
 
@@ -8466,6 +8475,10 @@ void CMainFrame::OnViewPanNScan(UINT nID)
     }
 
     MoveVideoWindow(true);
+    if ((m_ZoomX != previousZoomX || m_ZoomY != previousZoomY)
+            && GetPlaybackMode() == PM_FILE && !m_fAudioOnly && AfxGetAppSettings().fKeepHistory) {
+        AfxGetAppSettings().MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
+    }
 }
 
 void CMainFrame::OnUpdateViewPanNScan(CCmdUI* pCmdUI)
@@ -8484,6 +8497,9 @@ void CMainFrame::ApplyPanNScanPresetString()
         if (_stscanf_s(s.strPnSPreset, _T("%lf,%lf,%lf,%lf"), &m_PosX, &m_PosY, &m_ZoomX, &m_ZoomY) == 4) {
             ValidatePanNScanParameters();
             MoveVideoWindow();
+            if (GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
+                s.MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
+            }
         }
     } else { // try to set named preset
         for (int i = 0; i < s.m_pnspresets.GetCount(); i++) {
@@ -8560,6 +8576,9 @@ void CMainFrame::OnViewPanNScanPresets(UINT nID)
     ValidatePanNScanParameters();
 
     MoveVideoWindow(true);
+    if (GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
+        s.MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
+    }
 }
 
 void CMainFrame::ValidatePanNScanParameters()

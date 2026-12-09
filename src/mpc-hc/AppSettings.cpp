@@ -3039,6 +3039,37 @@ REFERENCE_TIME CAppSettings::CRecentFileListWithMoreInfo::GetCurrentFilePosition
     return 0;
 }
 
+void CAppSettings::CRecentFileListWithMoreInfo::UpdateCurrentPanScanZoom(double zoomX, double zoomY) {
+    size_t idx;
+    if (!GetCurrentIndex(idx)) {
+        return;
+    }
+
+    RecentFileEntry& r = rfe_array[idx];
+    r.panScanZoomX = zoomX;
+    r.panScanZoomY = zoomY;
+    r.hasPanScanZoom = std::abs(zoomX - 1.0) > 0.000001 || std::abs(zoomY - 1.0) > 0.000001;
+
+    CStringW section;
+    section.Format(L"%s\\%s", m_section, static_cast<LPCWSTR>(r.hash));
+    CStringW value;
+    if (r.hasPanScanZoom) {
+        value.Format(L"%d,%d", static_cast<int>(std::lround(zoomX * 1000000.0)),
+                     static_cast<int>(std::lround(zoomY * 1000000.0)));
+    }
+    AfxGetMyApp()->WriteProfileStringW(section, L"PanScanZoom", r.hasPanScanZoom ? value.GetString() : nullptr);
+}
+
+bool CAppSettings::CRecentFileListWithMoreInfo::GetCurrentPanScanZoom(double& zoomX, double& zoomY) {
+    size_t idx;
+    if (!GetCurrentIndex(idx) || !rfe_array[idx].hasPanScanZoom) {
+        return false;
+    }
+    zoomX = rfe_array[idx].panScanZoomX;
+    zoomY = rfe_array[idx].panScanZoomY;
+    return true;
+}
+
 ABRepeat CAppSettings::CRecentFileListWithMoreInfo::GetCurrentABRepeat() {
     size_t idx;
     if (GetCurrentIndex(idx)) {
@@ -3324,6 +3355,18 @@ bool CAppSettings::CRecentFileListWithMoreInfo::LoadMediaHistoryEntry(CStringW h
     r.title = pApp->GetProfileStringW(subSection, L"Title", L"");
     r.cue   = pApp->GetProfileStringW(subSection, L"Cue", L"");
     r.filePosition = filePosition * 10000LL;
+    CStringW panScanZoom = pApp->GetProfileStringW(subSection, L"PanScanZoom", L"");
+    int storedZoomX = 0, storedZoomY = 0;
+    if (_stscanf_s(panScanZoom, L"%d,%d", &storedZoomX, &storedZoomY) == 2
+            && storedZoomX >= 200000 && storedZoomX <= 5000000
+            && storedZoomY >= 200000 && storedZoomY <= 5000000) {
+        r.panScanZoomX = storedZoomX / 1000000.0;
+        r.panScanZoomY = storedZoomY / 1000000.0;
+        r.hasPanScanZoom = true;
+    } else {
+        r.panScanZoomX = r.panScanZoomY = 1.0;
+        r.hasPanScanZoom = false;
+    }
     if (!dvdPosition.IsEmpty()) {
         if (dvdPosition.GetLength() / 2 == sizeof(DVD_POSITION)) {
             DeserializeHex(dvdPosition, (BYTE*)&r.DVDPosition, sizeof(DVD_POSITION));
@@ -3501,6 +3544,14 @@ void CAppSettings::CRecentFileListWithMoreInfo::WriteMediaHistoryEntry(RecentFil
         t = L"FilePosition";
         pApp->WriteProfileInt(subSection, t, int(r.filePosition / 10000LL));
         persistedFilePosition = r.filePosition;
+    }
+    if (r.hasPanScanZoom) {
+        CStringW value;
+        value.Format(L"%d,%d", static_cast<int>(std::lround(r.panScanZoomX * 1000000.0)),
+                     static_cast<int>(std::lround(r.panScanZoomY * 1000000.0)));
+        pApp->WriteProfileStringW(subSection, L"PanScanZoom", value);
+    } else {
+        pApp->WriteProfileStringW(subSection, L"PanScanZoom", nullptr);
     }
     if (r.abRepeat.positionA) {
         pApp->WriteProfileInt(subSection, L"abRepeat.positionA", int(r.abRepeat.positionA / 10000LL));
