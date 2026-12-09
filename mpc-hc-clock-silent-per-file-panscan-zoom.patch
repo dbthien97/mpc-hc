@@ -1,0 +1,176 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index db079a3..80abc3d 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -3039,6 +3039,37 @@ REFERENCE_TIME CAppSettings::CRecentFileListWithMoreInfo::GetCurrentFilePosition
+     return 0;
+ }
+ 
++void CAppSettings::CRecentFileListWithMoreInfo::UpdateCurrentPanScanZoom(double zoomX, double zoomY) {
++    size_t idx;
++    if (!GetCurrentIndex(idx)) {
++        return;
++    }
++
++    RecentFileEntry& r = rfe_array[idx];
++    r.panScanZoomX = zoomX;
++    r.panScanZoomY = zoomY;
++    r.hasPanScanZoom = std::abs(zoomX - 1.0) > 0.000001 || std::abs(zoomY - 1.0) > 0.000001;
++
++    CStringW section;
++    section.Format(L"%s\\%s", m_section, static_cast<LPCWSTR>(r.hash));
++    CStringW value;
++    if (r.hasPanScanZoom) {
++        value.Format(L"%d,%d", static_cast<int>(std::lround(zoomX * 1000000.0)),
++                     static_cast<int>(std::lround(zoomY * 1000000.0)));
++    }
++    AfxGetMyApp()->WriteProfileStringW(section, L"PanScanZoom", r.hasPanScanZoom ? value.GetString() : nullptr);
++}
++
++bool CAppSettings::CRecentFileListWithMoreInfo::GetCurrentPanScanZoom(double& zoomX, double& zoomY) {
++    size_t idx;
++    if (!GetCurrentIndex(idx) || !rfe_array[idx].hasPanScanZoom) {
++        return false;
++    }
++    zoomX = rfe_array[idx].panScanZoomX;
++    zoomY = rfe_array[idx].panScanZoomY;
++    return true;
++}
++
+ ABRepeat CAppSettings::CRecentFileListWithMoreInfo::GetCurrentABRepeat() {
+     size_t idx;
+     if (GetCurrentIndex(idx)) {
+@@ -3324,6 +3355,18 @@ bool CAppSettings::CRecentFileListWithMoreInfo::LoadMediaHistoryEntry(CStringW h
+     r.title = pApp->GetProfileStringW(subSection, L"Title", L"");
+     r.cue   = pApp->GetProfileStringW(subSection, L"Cue", L"");
+     r.filePosition = filePosition * 10000LL;
++    CStringW panScanZoom = pApp->GetProfileStringW(subSection, L"PanScanZoom", L"");
++    int storedZoomX = 0, storedZoomY = 0;
++    if (_stscanf_s(panScanZoom, L"%d,%d", &storedZoomX, &storedZoomY) == 2
++            && storedZoomX >= 200000 && storedZoomX <= 5000000
++            && storedZoomY >= 200000 && storedZoomY <= 5000000) {
++        r.panScanZoomX = storedZoomX / 1000000.0;
++        r.panScanZoomY = storedZoomY / 1000000.0;
++        r.hasPanScanZoom = true;
++    } else {
++        r.panScanZoomX = r.panScanZoomY = 1.0;
++        r.hasPanScanZoom = false;
++    }
+     if (!dvdPosition.IsEmpty()) {
+         if (dvdPosition.GetLength() / 2 == sizeof(DVD_POSITION)) {
+             DeserializeHex(dvdPosition, (BYTE*)&r.DVDPosition, sizeof(DVD_POSITION));
+@@ -3502,6 +3545,14 @@ void CAppSettings::CRecentFileListWithMoreInfo::WriteMediaHistoryEntry(RecentFil
+         pApp->WriteProfileInt(subSection, t, int(r.filePosition / 10000LL));
+         persistedFilePosition = r.filePosition;
+     }
++    if (r.hasPanScanZoom) {
++        CStringW value;
++        value.Format(L"%d,%d", static_cast<int>(std::lround(r.panScanZoomX * 1000000.0)),
++                     static_cast<int>(std::lround(r.panScanZoomY * 1000000.0)));
++        pApp->WriteProfileStringW(subSection, L"PanScanZoom", value);
++    } else {
++        pApp->WriteProfileStringW(subSection, L"PanScanZoom", nullptr);
++    }
+     if (r.abRepeat.positionA) {
+         pApp->WriteProfileInt(subSection, L"abRepeat.positionA", int(r.abRepeat.positionA / 10000LL));
+     } else {
+diff --git a/src/mpc-hc/AppSettings.h b/src/mpc-hc/AppSettings.h
+index f5ad331..13145fd 100644
+--- a/src/mpc-hc/AppSettings.h
++++ b/src/mpc-hc/AppSettings.h
+@@ -445,6 +445,9 @@ public:
+         title = r.title;
+         lastOpened = r.lastOpened;
+         filePosition = r.filePosition;
++        panScanZoomX = r.panScanZoomX;
++        panScanZoomY = r.panScanZoomY;
++        hasPanScanZoom = r.hasPanScanZoom;
+         DVDPosition = r.DVDPosition;
+         fns.RemoveAll();
+         subs.RemoveAll();
+@@ -465,6 +468,9 @@ public:
+     CString cue;
+     CAtlList<CString> subs;
+     REFERENCE_TIME filePosition=0;
++    double panScanZoomX = 1.0;
++    double panScanZoomY = 1.0;
++    bool hasPanScanZoom = false;
+     DVD_POSITION DVDPosition = {};
+     ABRepeat abRepeat;
+     int AudioTrackIndex = -1;
+@@ -524,6 +530,8 @@ class CAppSettings
+         bool GetCurrentIndex(size_t& idx);
+         void UpdateCurrentFilePosition(REFERENCE_TIME time, bool forcePersist = false);
+         REFERENCE_TIME GetCurrentFilePosition();
++        void UpdateCurrentPanScanZoom(double zoomX, double zoomY);
++        bool GetCurrentPanScanZoom(double& zoomX, double& zoomY);
+         ABRepeat GetCurrentABRepeat();
+         void UpdateCurrentDVDTimecode(DVD_HMSF_TIMECODE *time);
+         void UpdateCurrentDVDTitle(DWORD title);
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index eba9566..40bfc3d 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -4104,6 +4104,13 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+     }
+     m_wndPlaylistBar.MarkCurOpened();
+ 
++    if (s.fKeepHistory && GetPlaybackMode() == PM_FILE && !m_fAudioOnly) {
++        // File-specific zoom takes precedence over the previous video's zoom.
++        m_ZoomX = m_ZoomY = 1.0;
++        s.MRU.GetCurrentPanScanZoom(m_ZoomX, m_ZoomY);
++        MoveVideoWindow();
++    }
++
+     // process /pns command-line arg, then discard it
+     ApplyPanNScanPresetString();
+ 
+@@ -7654,7 +7661,6 @@ void CMainFrame::OnViewOSDToggleClock()
+         KillTimer(TIMER_OSD_CLOCK);
+         m_OSD.ClearClock();
+     }
+-    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowClockInOSD ? L"Clock: On" : L"Clock: Off", 2500);
+ }
+ 
+ void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)
+@@ -8377,6 +8383,9 @@ void CMainFrame::OnViewPanNScan(UINT nID)
+         return;
+     }
+ 
++    const double previousZoomX = m_ZoomX;
++    const double previousZoomY = m_ZoomY;
++
+     int x = 0, y = 0;
+     int dx = 0, dy = 0;
+ 
+@@ -8466,6 +8475,10 @@ void CMainFrame::OnViewPanNScan(UINT nID)
+     }
+ 
+     MoveVideoWindow(true);
++    if ((m_ZoomX != previousZoomX || m_ZoomY != previousZoomY)
++            && GetPlaybackMode() == PM_FILE && !m_fAudioOnly && AfxGetAppSettings().fKeepHistory) {
++        AfxGetAppSettings().MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
++    }
+ }
+ 
+ void CMainFrame::OnUpdateViewPanNScan(CCmdUI* pCmdUI)
+@@ -8484,6 +8497,9 @@ void CMainFrame::ApplyPanNScanPresetString()
+         if (_stscanf_s(s.strPnSPreset, _T("%lf,%lf,%lf,%lf"), &m_PosX, &m_PosY, &m_ZoomX, &m_ZoomY) == 4) {
+             ValidatePanNScanParameters();
+             MoveVideoWindow();
++            if (GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
++                s.MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
++            }
+         }
+     } else { // try to set named preset
+         for (int i = 0; i < s.m_pnspresets.GetCount(); i++) {
+@@ -8560,6 +8576,9 @@ void CMainFrame::OnViewPanNScanPresets(UINT nID)
+     ValidatePanNScanParameters();
+ 
+     MoveVideoWindow(true);
++    if (GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
++        s.MRU.UpdateCurrentPanScanZoom(m_ZoomX, m_ZoomY);
++    }
+ }
+ 
+ void CMainFrame::ValidatePanNScanParameters()
