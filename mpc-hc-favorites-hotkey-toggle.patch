@@ -1,0 +1,151 @@
+diff --git a/src/mpc-hc/FavoriteOrganizeDlg.cpp b/src/mpc-hc/FavoriteOrganizeDlg.cpp
+index 88f6c22..81d3732 100644
+--- a/src/mpc-hc/FavoriteOrganizeDlg.cpp
++++ b/src/mpc-hc/FavoriteOrganizeDlg.cpp
+@@ -177,6 +177,23 @@ void CFavoriteOrganizeDlg::LoadList() {
+ 
+ BOOL CFavoriteOrganizeDlg::PreTranslateMessage(MSG* pMsg)
+ {
++    if (pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN) {
++        BYTE modifiers = 0;
++        modifiers |= GetKeyState(VK_CONTROL) < 0 ? FCONTROL : 0;
++        modifiers |= GetKeyState(VK_SHIFT) < 0 ? FSHIFT : 0;
++        modifiers |= GetKeyState(VK_MENU) < 0 ? FALT : 0;
++
++        const CAppSettings& settings = AfxGetAppSettings();
++        for (POSITION pos = settings.wmcmds.GetHeadPosition(); pos;) {
++            const wmcmd& command = settings.wmcmds.GetNext(pos);
++            if (command.cmd == ID_FAVORITES_ORGANIZE && command.key == pMsg->wParam
++                    && (command.fVirt & (FCONTROL | FSHIFT | FALT)) == modifiers) {
++                GetParent()->PostMessage(WM_COMMAND, ID_FAVORITES_ORGANIZE);
++                return TRUE;
++            }
++        }
++    }
++
+     // Inhibit default handling for the Enter key when the list has the focus and an item is selected.
+     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN
+             && pMsg->hwnd == m_list.GetSafeHwnd() && m_list.GetSelectedCount() > 0) {
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index cdbbadf..308918c 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -11282,27 +11282,83 @@ void CMainFrame::OnUpdateFavoritesAdd(CCmdUI* pCmdUI)
+ 
+ void CMainFrame::OnFavoritesQuickAddFavorite()
+ {
++    if (GetPlaybackMode() == PM_FILE) {
++        CString currentPath = m_wndPlaylistBar.GetCurFileName(true);
++        if (currentPath.IsEmpty() && m_pFSF) {
++            CComHeapPtr<OLECHAR> sourcePath;
++            AM_MEDIA_TYPE mt;
++            if (SUCCEEDED(m_pFSF->GetCurFile(&sourcePath, &mt)) && sourcePath && *sourcePath) {
++                currentPath = CStringW(sourcePath);
++            }
++        }
++
++        if (!currentPath.IsEmpty()) {
++            CAppSettings& s = AfxGetAppSettings();
++            CAtlList<CString> favorites;
++            s.GetFav(FAV_FILE, favorites);
++            bool removed = false;
++            for (POSITION pos = favorites.GetHeadPosition(); pos;) {
++                POSITION entryPos = pos;
++                const CString entry = favorites.GetNext(pos);
++                FileFavorite favorite;
++                CAtlList<CString> paths;
++                if (!FileFavorite::TryParse(entry, favorite, paths) || paths.IsEmpty()) {
++                    continue;
++                }
++
++                CString favoritePath = paths.GetHead();
++                if (favorite.RelativeDrive && !PathUtils::IsURL(favoritePath)) {
++                    CPath exeRoot(PathUtils::GetProgramPath(true));
++                    CPath favoriteRoot(favoritePath);
++                    const int rootLength = favoriteRoot.SkipRoot();
++                    if (exeRoot.StripToRoot() && favoriteRoot.StripToRoot()
++                            && _tcsicmp(exeRoot, favoriteRoot) != 0) {
++                        favoritePath = CString(exeRoot) + favoritePath.Mid(rootLength);
++                    }
++                }
++
++                bool sameFile = false;
++                if (PathUtils::IsURL(currentPath) || PathUtils::IsURL(favoritePath)) {
++                    sameFile = currentPath == favoritePath;
++                } else {
++                    favoritePath.Replace(_T('/'), _T('\\'));
++                    CString normalizedCurrent(currentPath);
++                    normalizedCurrent.Replace(_T('/'), _T('\\'));
++                    sameFile = normalizedCurrent.CompareNoCase(favoritePath) == 0;
++                }
++                if (sameFile) {
++                    favorites.RemoveAt(entryPos);
++                    removed = true;
++                }
++            }
++            if (removed) {
++                s.SetFav(FAV_FILE, favorites);
++                CString message(StrRes(IDS_FILE_FAV_REMOVED));
++                SendStatusMessage(message, 3000);
++                m_OSD.DisplayMessage(OSD_TOPLEFT, message, 3000);
++                if (::IsWindow(m_wndFavoriteOrganizeDialog.m_hWnd)) {
++                    m_wndFavoriteOrganizeDialog.LoadList();
++                }
++                return;
++            }
++        }
++    }
+     AddFavorite(true, false);
+ }
+ 
+ void CMainFrame::OnFavoritesOrganize()
+ {
++    if (m_wndFavoriteOrganizeDialog.IsWindowVisible()) {
++        m_wndFavoriteOrganizeDialog.SendMessage(WM_COMMAND, IDOK);
++        return;
++    }
++    m_wndFavoriteOrganizeDialog.LoadList();
+     m_wndFavoriteOrganizeDialog.ShowWindow(SW_SHOW);
+ }
+ 
+ void CMainFrame::OnUpdateFavoritesOrganize(CCmdUI* pCmdUI)
+ {
+-    const CAppSettings& s = AfxGetAppSettings();
+-    CAtlList<CString> sl;
+-    s.GetFav(FAV_FILE, sl);
+-    bool enable = !sl.IsEmpty();
+-
+-    if (!enable) {
+-        s.GetFav(FAV_DVD, sl);
+-        enable = !sl.IsEmpty();
+-    }
+-
+-    pCmdUI->Enable(enable);
++    pCmdUI->Enable(TRUE);
+ }
+ 
+ void CMainFrame::OnRecentFileClear()
+diff --git a/src/mpc-hc/mpc-hc.rc b/src/mpc-hc/mpc-hc.rc
+index e112199..0ffc168 100644
+--- a/src/mpc-hc/mpc-hc.rc
++++ b/src/mpc-hc/mpc-hc.rc
+@@ -2606,6 +2606,7 @@ STRINGTABLE
+ BEGIN
+     IDS_SPEED_UNIT_G        "GB/s"
+     IDS_FILE_FAV_ADDED      "File added to favorites"
++    IDS_FILE_FAV_REMOVED    "File removed out of favorites"
+     IDS_DVD_FAV_ADDED       "DVD added to favorites"
+     IDS_CAPTURE_SETTINGS    "Capture Settings"
+     IDS_NAVIGATION_BAR      "Navigation Bar"
+diff --git a/src/mpc-hc/resource.h b/src/mpc-hc/resource.h
+index c52a072..3cd7211 100644
+--- a/src/mpc-hc/resource.h
++++ b/src/mpc-hc/resource.h
+@@ -1365,6 +1365,7 @@
+ #define IDS_DVD_FAV_ADDED               41346
+ #define IDS_CAPTURE_SETTINGS            41347
+ #define IDS_NAVIGATION_BAR              41348
++#define IDS_FILE_FAV_REMOVED            41349
+ #define IDS_SUBRESYNC_CAPTION           41350
+ #define IDS_SUBRESYNC_CLN_TIME          41351
+ #define IDS_SUBRESYNC_CLN_END           41352
