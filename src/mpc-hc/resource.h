@@ -1365,6 +1365,7 @@
 #define IDS_DVD_FAV_ADDED               41346
 #define IDS_CAPTURE_SETTINGS            41347
 #define IDS_NAVIGATION_BAR              41348
+#define IDS_FILE_FAV_REMOVED            41349
 #define IDS_SUBRESYNC_CAPTION           41350
 #define IDS_SUBRESYNC_CLN_TIME          41351
 #define IDS_SUBRESYNC_CLN_END           41352

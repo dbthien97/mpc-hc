@@ -2606,6 +2606,7 @@ STRINGTABLE
 BEGIN
     IDS_SPEED_UNIT_G        "GB/s"
     IDS_FILE_FAV_ADDED      "File added to favorites"
+    IDS_FILE_FAV_REMOVED    "File removed out of favorites"
     IDS_DVD_FAV_ADDED       "DVD added to favorites"
     IDS_CAPTURE_SETTINGS    "Capture Settings"
     IDS_NAVIGATION_BAR      "Navigation Bar"

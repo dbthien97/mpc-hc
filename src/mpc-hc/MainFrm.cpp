@@ -11282,27 +11282,83 @@ void CMainFrame::OnUpdateFavoritesAdd(CCmdUI* pCmdUI)
 
 void CMainFrame::OnFavoritesQuickAddFavorite()
 {
+    if (GetPlaybackMode() == PM_FILE) {
+        CString currentPath = m_wndPlaylistBar.GetCurFileName(true);
+        if (currentPath.IsEmpty() && m_pFSF) {
+            CComHeapPtr<OLECHAR> sourcePath;
+            AM_MEDIA_TYPE mt;
+            if (SUCCEEDED(m_pFSF->GetCurFile(&sourcePath, &mt)) && sourcePath && *sourcePath) {
+                currentPath = CStringW(sourcePath);
+            }
+        }
+
+        if (!currentPath.IsEmpty()) {
+            CAppSettings& s = AfxGetAppSettings();
+            CAtlList<CString> favorites;
+            s.GetFav(FAV_FILE, favorites);
+            bool removed = false;
+            for (POSITION pos = favorites.GetHeadPosition(); pos;) {
+                POSITION entryPos = pos;
+                const CString entry = favorites.GetNext(pos);
+                FileFavorite favorite;
+                CAtlList<CString> paths;
+                if (!FileFavorite::TryParse(entry, favorite, paths) || paths.IsEmpty()) {
+                    continue;
+                }
+
+                CString favoritePath = paths.GetHead();
+                if (favorite.RelativeDrive && !PathUtils::IsURL(favoritePath)) {
+                    CPath exeRoot(PathUtils::GetProgramPath(true));
+                    CPath favoriteRoot(favoritePath);
+                    const int rootLength = favoriteRoot.SkipRoot();
+                    if (exeRoot.StripToRoot() && favoriteRoot.StripToRoot()
+                            && _tcsicmp(exeRoot, favoriteRoot) != 0) {
+                        favoritePath = CString(exeRoot) + favoritePath.Mid(rootLength);
+                    }
+                }
+
+                bool sameFile = false;
+                if (PathUtils::IsURL(currentPath) || PathUtils::IsURL(favoritePath)) {
+                    sameFile = currentPath == favoritePath;
+                } else {
+                    favoritePath.Replace(_T('/'), _T('\\'));
+                    CString normalizedCurrent(currentPath);
+                    normalizedCurrent.Replace(_T('/'), _T('\\'));
+                    sameFile = normalizedCurrent.CompareNoCase(favoritePath) == 0;
+                }
+                if (sameFile) {
+                    favorites.RemoveAt(entryPos);
+                    removed = true;
+                }
+            }
+            if (removed) {
+                s.SetFav(FAV_FILE, favorites);
+                CString message(StrRes(IDS_FILE_FAV_REMOVED));
+                SendStatusMessage(message, 3000);
+                m_OSD.DisplayMessage(OSD_TOPLEFT, message, 3000);
+                if (::IsWindow(m_wndFavoriteOrganizeDialog.m_hWnd)) {
+                    m_wndFavoriteOrganizeDialog.LoadList();
+                }
+                return;
+            }
+        }
+    }
     AddFavorite(true, false);
 }
 
 void CMainFrame::OnFavoritesOrganize()
 {
+    if (m_wndFavoriteOrganizeDialog.IsWindowVisible()) {
+        m_wndFavoriteOrganizeDialog.SendMessage(WM_COMMAND, IDOK);
+        return;
+    }
+    m_wndFavoriteOrganizeDialog.LoadList();
     m_wndFavoriteOrganizeDialog.ShowWindow(SW_SHOW);
 }
 
 void CMainFrame::OnUpdateFavoritesOrganize(CCmdUI* pCmdUI)
 {
-    const CAppSettings& s = AfxGetAppSettings();
-    CAtlList<CString> sl;
-    s.GetFav(FAV_FILE, sl);
-    bool enable = !sl.IsEmpty();
-
-    if (!enable) {
-        s.GetFav(FAV_DVD, sl);
-        enable = !sl.IsEmpty();
-    }
-
-    pCmdUI->Enable(enable);
+    pCmdUI->Enable(TRUE);
 }
 
 void CMainFrame::OnRecentFileClear()

@@ -177,6 +177,23 @@ void CFavoriteOrganizeDlg::LoadList() {
 
 BOOL CFavoriteOrganizeDlg::PreTranslateMessage(MSG* pMsg)
 {
+    if (pMsg->message == WM_KEYDOWN || pMsg->message == WM_SYSKEYDOWN) {
+        BYTE modifiers = 0;
+        modifiers |= GetKeyState(VK_CONTROL) < 0 ? FCONTROL : 0;
+        modifiers |= GetKeyState(VK_SHIFT) < 0 ? FSHIFT : 0;
+        modifiers |= GetKeyState(VK_MENU) < 0 ? FALT : 0;
+
+        const CAppSettings& settings = AfxGetAppSettings();
+        for (POSITION pos = settings.wmcmds.GetHeadPosition(); pos;) {
+            const wmcmd& command = settings.wmcmds.GetNext(pos);
+            if (command.cmd == ID_FAVORITES_ORGANIZE && command.key == pMsg->wParam
+                    && (command.fVirt & (FCONTROL | FSHIFT | FALT)) == modifiers) {
+                GetParent()->PostMessage(WM_COMMAND, ID_FAVORITES_ORGANIZE);
+                return TRUE;
+            }
+        }
+    }
+
     // Inhibit default handling for the Enter key when the list has the focus and an item is selected.
     if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_RETURN
             && pMsg->hwnd == m_list.GetSafeHwnd() && m_list.GetSelectedCount() > 0) {
