@@ -7988,7 +7988,6 @@ void CMainFrame::OnPlaylistToggleVideoIndex() {
     CAppSettings& s = AfxGetAppSettings();
     s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
     UpdateOSDFileName();
-    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
 }
 
 bool CMainFrame::DisableUnopenWhenExhausted() {
