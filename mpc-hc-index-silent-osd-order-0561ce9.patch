@@ -1,0 +1,108 @@
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index b45bcff..934b1df 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -7988,7 +7988,6 @@ void CMainFrame::OnPlaylistToggleVideoIndex() {
+     CAppSettings& s = AfxGetAppSettings();
+     s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
+     UpdateOSDFileName();
+-    m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
+ }
+ 
+ bool CMainFrame::DisableUnopenWhenExhausted() {
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index e241260..38636fa 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -488,8 +488,19 @@ void COSD::DrawMessage()
+         m_MemDC.DrawText(m_strMessage, &rectText, DT_CALCRECT | DT_NOPREFIX);
+         rectText.InflateRect(20, 10);
+         const int height = rectText.bottom + 2;
+-        rectMessages = CRect(10, 10,
+-                             std::min((rectText.right + 10), (m_rectWnd.right - 10)), 10 + height);
++        int top = 10;
++        if (!m_strFileName.IsEmpty()) {
++            CRect fileText(0, 0, 0, 0);
++            m_MemDC.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++            top += fileText.Height() + 28;
++        }
++        if (!m_strTime.IsEmpty()) {
++            CRect timeText(0, 0, 0, 0);
++            m_MemDC.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++            top += timeText.Height() + 28;
++        }
++        rectMessages = CRect(10, top,
++                             std::min((rectText.right + 10), (m_rectWnd.right - 10)), top + height);
+ 
+         if (rectMessages.bottom > m_rectWnd.bottom - 10 || rectMessages.Width() <= 0) {
+             return;
+@@ -541,11 +552,6 @@ void COSD::DrawFileName()
+         return;
+     }
+     int top = 10;
+-    if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+-        CRect messageText(0, 0, 0, 0);
+-        m_MemDC.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-        top += messageText.Height() + 32;
+-    }
+     if (top + height > m_rectWnd.bottom - 10) {
+         return;
+     }
+@@ -572,11 +578,6 @@ void COSD::DrawTime()
+     }
+ 
+     int top = 10;
+-    if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+-        CRect messageText(0, 0, 0, 0);
+-        m_MemDC.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-        top += messageText.Height() + 32;
+-    }
+     if (!m_strFileName.IsEmpty()) {
+         CRect fileText(0, 0, 0, 0);
+         m_MemDC.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+@@ -1298,8 +1299,19 @@ void COSD::DrawWnd()
+         const int width = std::min(textRect.Width() + 20, canvas.Width() - 20);
+         const int height = textRect.Height() + 12;
+         if (width > 0 && height < canvas.Height() - 20) {
+-            if (10 + height <= canvas.bottom - 10) {
+-                CRect box(10, 10, 10 + width, 10 + height);
++            int top = 10;
++            if (!m_strFileName.IsEmpty()) {
++                CRect fileText(0, 0, 0, 0);
++                mdc.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                top += fileText.Height() + 28;
++            }
++            if (!m_strTime.IsEmpty()) {
++                CRect timeText(0, 0, 0, 0);
++                mdc.DrawText(m_strTime, &timeText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                top += timeText.Height() + 28;
++            }
++            if (top + height <= canvas.bottom - 10) {
++                CRect box(10, top, 10 + width, top + height);
+                 GradientFill(&mdc, &box);
+                 box.DeflateRect(10, 5);
+                 mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+@@ -1314,11 +1326,6 @@ void COSD::DrawWnd()
+         const int height = textRect.Height() + 20;
+         if (width > 0 && height <= canvas.Height() - 20) {
+             int top = 10;
+-            if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+-                CRect messageText(0, 0, 0, 0);
+-                mdc.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-                top += messageText.Height() + 24;
+-            }
+             if (top + height <= canvas.bottom - 10) {
+                 CRect box(10, top, 10 + width, top + height);
+                 GradientFill(&mdc, &box);
+@@ -1335,11 +1342,6 @@ void COSD::DrawWnd()
+         const int height = textRect.Height() + 20;
+         if (width <= canvas.Width() - 20 && height <= canvas.Height() - 20) {
+             int top = 10;
+-            if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+-                CRect messageText(0, 0, 0, 0);
+-                mdc.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-                top += messageText.Height() + 24;
+-            }
+             if (!m_strFileName.IsEmpty()) {
+                 CRect fileText(0, 0, 0, 0);
+                 mdc.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
