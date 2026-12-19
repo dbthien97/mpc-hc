@@ -1,0 +1,529 @@
+diff --git a/src/mpc-hc/AppSettings.cpp b/src/mpc-hc/AppSettings.cpp
+index b18f384..82208f9 100644
+--- a/src/mpc-hc/AppSettings.cpp
++++ b/src/mpc-hc/AppSettings.cpp
+@@ -56,6 +56,7 @@ CAppSettings::CAppSettings()
+     , fTrayIcon(false)
+     , fShowOSD(true)
+     , fShowCurrentTimeInOSD(false)
++    , bShowFileNameInOSD(false)
+     , bShowClockInOSD(false)
+     , nOSDTransparency(64)
+     , nOSDBorder(1)
+@@ -1118,6 +1119,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
+ 
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, fShowOSD);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, fShowCurrentTimeInOSD);
++    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_FILENAME_OSD, bShowFileNameInOSD);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, bShowClockInOSD);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, nOSDTransparency);
+     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_BORDER, nOSDBorder);
+@@ -2132,6 +2134,7 @@ void CAppSettings::LoadSettings()
+ 
+     fShowOSD              = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, TRUE);
+     fShowCurrentTimeInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, FALSE);
++    bShowFileNameInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_FILENAME_OSD, FALSE);
+     bShowClockInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, FALSE);
+ 
+     nOSDTransparency      = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, 64);
+diff --git a/src/mpc-hc/AppSettings.h b/src/mpc-hc/AppSettings.h
+index a7861e9..99230b6 100644
+--- a/src/mpc-hc/AppSettings.h
++++ b/src/mpc-hc/AppSettings.h
+@@ -593,6 +593,7 @@ public:
+     bool            fTrayIcon;
+     bool            fShowOSD;
+     bool            fShowCurrentTimeInOSD;
++    bool            bShowFileNameInOSD;
+     bool            bShowClockInOSD;
+     int             nOSDTransparency;
+     int             nOSDBorder;
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index d06baf0..b14ca43 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -4104,6 +4104,8 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+     }
+     m_wndPlaylistBar.MarkCurOpened();
+ 
++    UpdateOSDFileName();
++
+     if (s.fKeepHistory && GetPlaybackMode() == PM_FILE && !m_fAudioOnly) {
+         // File-specific zoom takes precedence over the previous video's zoom.
+         m_ZoomX = m_ZoomY = 1.0;
+@@ -7667,10 +7669,23 @@ void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)
+ {
+     const CAppSettings& s = AfxGetAppSettings();
+     pCmdUI->Enable(s.fShowOSD && GetLoadState() != MLS::CLOSED);
++    pCmdUI->SetCheck(s.bShowFileNameInOSD);
+ }
+ 
+ void CMainFrame::OnViewOSDShowFileName()
+ {
++    CAppSettings& s = AfxGetAppSettings();
++    s.bShowFileNameInOSD = !s.bShowFileNameInOSD;
++    UpdateOSDFileName();
++}
++
++void CMainFrame::UpdateOSDFileName()
++{
++    if (!AfxGetAppSettings().bShowFileNameInOSD || GetLoadState() == MLS::CLOSED) {
++        m_OSD.ClearFileName();
++        return;
++    }
++
+     CString strOSD;
+     switch (GetPlaybackMode()) {
+         case PM_FILE:
+@@ -7695,14 +7710,14 @@ void CMainFrame::OnViewOSDShowFileName()
+             strOSD = GetCaptureTitle();
+             break;
+         case PM_DIGITAL_CAPTURE:
+-            UpdateCurrentChannelInfo(true, false);
++            strOSD = GetCaptureTitle();
+             break;
+         default: // Shouldn't happen
+             ASSERT(FALSE);
+             return;
+     }
+     if (!strOSD.IsEmpty()) {
+-        m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD);
++        m_OSD.DisplayFileName(strOSD);
+     }
+ }
+ 
+@@ -7972,6 +7987,7 @@ void CMainFrame::DisplayShuffleStatus() {
+ void CMainFrame::OnPlaylistToggleVideoIndex() {
+     CAppSettings& s = AfxGetAppSettings();
+     s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
++    UpdateOSDFileName();
+     m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
+ }
+ 
+@@ -8934,7 +8950,7 @@ void CMainFrame::OnPlayPlay()
+             strPlay.Delete(i, strPlay.GetLength() - i);
+         }
+ 
+-        if (m_bFirstPlay) {
++        if (m_bFirstPlay && !s.bShowFileNameInOSD) {
+             if (GetPlaybackMode() == PM_FILE) {
+                 if (!m_LastOpenBDPath.IsEmpty()) {
+                     strOSD.LoadString(IDS_PLAY_BD);
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index ef53dec..106f83f 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -1117,6 +1117,7 @@ public:
+     void UpdateOSDClock();
+     afx_msg void OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI);
+     afx_msg void OnViewOSDShowFileName();
++    void UpdateOSDFileName();
+     afx_msg void OnD3DFullscreenToggle();
+     afx_msg void OnGotoSubtitle(UINT nID);
+     afx_msg void OnSubresyncShiftSub(UINT nID);
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index a0fcefe..3015c54 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -144,6 +144,7 @@ END_MESSAGE_MAP()
+ void COSD::OnHide()
+ {
+     ShowWindow(SW_HIDE);
++    m_MainWndRectCached.SetRectEmpty();
+ }
+ 
+ void COSD::OnDrawWnd()
+@@ -233,10 +234,15 @@ void COSD::Reset()
+ 
+     m_MainWndRect.SetRectEmpty();
+     m_strMessage.Empty();
++    m_strMessageCached.Empty();
++    m_strFileName.Empty();
++    m_strFileNameCached.Empty();
+     m_strTime.Empty();
+     m_strTimeCached.Empty();
+     m_strClock.Empty();
+     m_strClockCached.Empty();
++    m_nMessagePos = m_nMessagePosCached = OSD_NOMESSAGE;
++    m_MainWndRectCached.SetRectEmpty();
+ 
+     m_SeekbarFont.DeleteObject();
+ 
+@@ -305,6 +311,9 @@ void COSD::Stop()
+     m_lastMovePosX = -1;
+ 
+     ClearMessage(false, false);
++    if (m_pMVTO) {
++        m_pMVTO->OsdClearMessage();
++    }
+ 
+     m_pVMB.Release();
+     m_pMFVMB.Release();
+@@ -478,19 +487,17 @@ void COSD::DrawMessage()
+ 
+         m_MemDC.DrawText(m_strMessage, &rectText, DT_CALCRECT | DT_NOPREFIX);
+         rectText.InflateRect(20, 10);
+-        switch (m_nMessagePos) {
+-            case OSD_TOPLEFT : {
+-                const int height = rectText.bottom + 2;
+-                rectMessages = CRect(10, 10, std::min((rectText.right + 10), (m_rectWnd.right - 10)), 10 + height);
+-                break;
+-            }
+-            case OSD_TOPRIGHT :
+-            default :
+-                rectMessages = CRect(std::max(10L, m_rectWnd.right - rectText.Width() + 10), 10, m_rectWnd.right - 10, rectText.bottom + 12);
+-                break;
++        int bottom = m_rectWnd.bottom - 10;
++        if (!m_strClock.IsEmpty()) {
++            CRect clockText(0, 0, 0, 0);
++            m_MemDC.DrawText(m_strClock, &clockText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++            bottom -= clockText.Height() + 20;
+         }
++        const int height = rectText.bottom + 2;
++        rectMessages = CRect(10, bottom - height,
++                             std::min((rectText.right + 10), (m_rectWnd.right - 10)), bottom);
+ 
+-        if (rectMessages.top < 10 || rectMessages.bottom > m_rectWnd.bottom - 10 || rectMessages.Width() <= 0) {
++        if (rectMessages.top < 10 || rectMessages.Width() <= 0) {
+             return;
+         }
+ 
+@@ -526,6 +533,26 @@ void COSD::DrawMessage()
+     }
+ }
+ 
++void COSD::DrawFileName()
++{
++    if (m_strFileName.IsEmpty() || !m_BitmapInfo.bmBits) {
++        return;
++    }
++    m_MemDC.SelectObject(m_MainFont);
++    CRect textRect(0, 0, 0, 0);
++    m_MemDC.DrawText(m_strFileName, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++    const int width = std::min(textRect.Width() + 20, m_rectWnd.Width() - 20);
++    const int height = textRect.Height() + 20;
++    if (width <= 0 || height > m_rectWnd.Height() - 20) {
++        return;
++    }
++    CRect box(10, 10, 10 + width, 10 + height);
++    SimpleFill(&m_MemDC, &box);
++    box.DeflateRect(10, 5);
++    m_MemDC.SetTextColor(m_colors[OSD_TEXT]);
++    m_MemDC.DrawText(m_strFileName, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
++}
++
+ void COSD::DrawTime()
+ {
+     if (m_strTime.IsEmpty() || !m_BitmapInfo.bmBits) {
+@@ -542,10 +569,10 @@ void COSD::DrawTime()
+     }
+ 
+     int top = 10;
+-    if (m_nMessagePos == OSD_TOPLEFT && !m_strMessage.IsEmpty()) {
+-        CRect messageText(0, 0, 0, 0);
+-        m_MemDC.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-        top += messageText.Height() + 18;
++    if (!m_strFileName.IsEmpty()) {
++        CRect fileText(0, 0, 0, 0);
++        m_MemDC.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++        top += fileText.Height() + 28;
+     }
+     if (top + height > m_rectWnd.Height() - 10) {
+         return;
+@@ -613,7 +640,7 @@ void COSD::InvalidateBitmapOSD()
+ {
+     CAutoLock Lock(&m_Lock);
+ 
+-    if (!m_pMFVMB || !m_BitmapInfo.bmWidth || !m_BitmapInfo.bmHeight || !m_BitmapInfo.bmBitsPixel) {
++    if ((!m_pVMB && !m_pMFVMB) || !m_BitmapInfo.bmWidth || !m_BitmapInfo.bmHeight || !m_BitmapInfo.bmBitsPixel) {
+         return;
+     }
+ 
+@@ -627,6 +654,7 @@ void COSD::InvalidateBitmapOSD()
+     }
+ 
+     DrawMessage();
++    DrawFileName();
+     DrawTime();
+     DrawClock();
+     DrawDebug();
+@@ -844,7 +872,8 @@ void COSD::ClearMessage(bool hide, bool repaint)
+         m_nMessagePos = OSD_NOMESSAGE;
+     }
+ 
+-    if (!hide && (!m_strTime.IsEmpty() || !m_strClock.IsEmpty()) && (m_pVMB || m_pMFVMB || m_OSDType == OSD_TYPE_GDI)) {
++    if (!hide && (!m_strFileName.IsEmpty() || !m_strTime.IsEmpty() || !m_strClock.IsEmpty())
++            && (m_pVMB || m_pMFVMB || m_OSDType == OSD_TYPE_GDI)) {
+         if (m_pVMB || m_pMFVMB) {
+             InvalidateBitmapOSD();
+         } else {
+@@ -862,7 +891,11 @@ void COSD::ClearMessage(bool hide, bool repaint)
+             m_pMainFrame->RepaintVideo();
+         }
+     } else if (m_pMVTO) {
+-        m_pMVTO->OsdClearMessage();
++        if (hide) {
++            m_pMVTO->OsdClearMessage();
++        } else {
++            UpdateMadVRText();
++        }
+     } else if (::IsWindow(m_hWnd) && IsWindowVisible()) {
+         PostMessageW(WM_OSD_HIDE);
+     }
+@@ -872,13 +905,33 @@ bool COSD::CanShowMessage() {
+     return m_bShowMessage;
+ }
+ 
++void COSD::UpdateMadVRText() {
++    if (!m_pMVTO || m_nMessagePos != OSD_NOMESSAGE) {
++        return;
++    }
++    CString text(m_strFileName);
++    if (!m_strTime.IsEmpty()) {
++        if (!text.IsEmpty()) {
++            text += _T("\n");
++        }
++        text += m_strTime;
++    }
++    if (text.IsEmpty()) {
++        m_pMVTO->OsdClearMessage();
++    } else {
++        m_pMVTO->OsdDisplayMessage(text, INT_MAX);
++    }
++}
++
+ void COSD::DisplayTime(CStringW strTime) {
+     if (!m_bShowMessage || NeedsHiding()) {
+         return;
+     }
+     if (m_pMVTO) {
+-        // madVR exposes only one text OSD slot.
+-        DisplayMessage(OSD_TOPLEFT, strTime, 1000, 0, nullptr, true);
++        if (m_strTime != strTime) {
++            m_strTime = strTime;
++            UpdateMadVRText();
++        }
+         return;
+     }
+     const CAppSettings& s = AfxGetAppSettings();
+@@ -898,7 +951,7 @@ void COSD::DisplayTime(CStringW strTime) {
+         return;
+     }
+     m_strTime = strTime;
+-    if (m_pMFVMB) {
++    if (m_pVMB || m_pMFVMB) {
+         InvalidateBitmapOSD();
+     } else if (m_OSDType == OSD_TYPE_GDI) {
+         SetWindowPos(m_pWndInsertAfter, 0, 0, 0, 0, m_nDEFFLAGS | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+@@ -908,14 +961,44 @@ void COSD::DisplayTime(CStringW strTime) {
+ 
+ void COSD::ClearTime() {
+     if (m_pMVTO) {
+-        m_pMVTO->OsdClearMessage();
++        m_strTime.Empty();
++        UpdateMadVRText();
+         return;
+     }
+     if (m_strTime.IsEmpty()) {
+         return;
+     }
+     m_strTime.Empty();
+-    if (m_pMFVMB) {
++    if (m_pVMB || m_pMFVMB) {
++        InvalidateBitmapOSD();
++    } else if (m_OSDType == OSD_TYPE_GDI) {
++        DrawWnd();
++    }
++}
++
++void COSD::DisplayFileName(CStringW strFileName) {
++    if (!m_bShowMessage || NeedsHiding() || m_strFileName == strFileName) {
++        return;
++    }
++    m_strFileName = strFileName;
++    if (m_pMVTO) {
++        UpdateMadVRText();
++    } else if (m_pVMB || m_pMFVMB) {
++        InvalidateBitmapOSD();
++    } else if (m_OSDType == OSD_TYPE_GDI) {
++        SetWindowPos(m_pWndInsertAfter, 0, 0, 0, 0, m_nDEFFLAGS | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
++        DrawWnd();
++    }
++}
++
++void COSD::ClearFileName() {
++    if (m_strFileName.IsEmpty()) {
++        return;
++    }
++    m_strFileName.Empty();
++    if (m_pMVTO) {
++        UpdateMadVRText();
++    } else if (m_pVMB || m_pMFVMB) {
+         InvalidateBitmapOSD();
+     } else if (m_OSDType == OSD_TYPE_GDI) {
+         DrawWnd();
+@@ -974,7 +1057,7 @@ void COSD::DisplayMessage(
+ 
+     const CAppSettings& s = AfxGetAppSettings();
+ 
+-    if (m_pMFVMB) {
++    if (m_pVMB || m_pMFVMB) {
+         if (bPeriodicallyDisplayed && !m_bPeriodicallyDisplayed && m_bTimerStarted) {
+             return;
+         }
+@@ -1017,6 +1100,15 @@ void COSD::DisplayMessage(
+ 
+         InvalidateBitmapOSD();
+     } else if (m_pMVTO) {
++        if (bPeriodicallyDisplayed && m_nMessagePos != OSD_NOMESSAGE) {
++            return;
++        }
++        m_nMessagePos = nPos;
++        m_strMessage = strMsg;
++        EndTimer();
++        if (nDuration != -1) {
++            StartTimer(nDuration);
++        }
+         m_pMVTO->OsdDisplayMessage(strMsg, nDuration);
+     } else if (m_pWnd) {
+         if (bPeriodicallyDisplayed && !m_bPeriodicallyDisplayed && m_bTimerStarted) {
+@@ -1132,10 +1224,12 @@ void COSD::DrawWnd()
+ {
+     CAutoLock Lock(&m_Lock);
+ 
+-    if ((m_nMessagePos == OSD_NOMESSAGE && m_strTime.IsEmpty() && m_strClock.IsEmpty()) || NeedsHiding()) {
++    if ((m_nMessagePos == OSD_NOMESSAGE && m_strFileName.IsEmpty()
++            && m_strTime.IsEmpty() && m_strClock.IsEmpty()) || NeedsHiding()) {
+         if (IsWindowVisible()) {
+             ShowWindow(SW_HIDE);
+         }
++        m_MainWndRectCached.SetRectEmpty();
+         return;
+     }
+ 
+@@ -1145,6 +1239,7 @@ void COSD::DrawWnd()
+ 
+     if (m_MainWndRectCached == m_MainWndRect
+             && m_strMessageCached == m_strMessage
++            && m_strFileNameCached == m_strFileName
+             && m_strTimeCached == m_strTime
+             && m_strClockCached == m_strClock
+             && m_nMessagePosCached == m_nMessagePos
+@@ -1155,6 +1250,7 @@ void COSD::DrawWnd()
+ 
+     m_MainWndRectCached = m_MainWndRect;
+     m_strMessageCached = m_strMessage;
++    m_strFileNameCached = m_strFileName;
+     m_strTimeCached = m_strTime;
+     m_strClockCached = m_strClock;
+     m_nMessagePosCached = m_nMessagePos;
+@@ -1194,9 +1290,14 @@ void COSD::DrawWnd()
+         const int width = std::min(textRect.Width() + 20, canvas.Width() - 20);
+         const int height = textRect.Height() + 12;
+         if (width > 0 && height < canvas.Height() - 20) {
+-            const int left = m_nMessagePos == OSD_TOPLEFT ? 10 : canvas.right - width - 10;
+-            if (10 + height <= canvas.Height() - 10) {
+-                CRect box(left, 10, left + width, 10 + height);
++            int bottom = canvas.bottom - 10;
++            if (!m_strClock.IsEmpty()) {
++                CRect clockText(0, 0, 0, 0);
++                mdc.DrawText(m_strClock, &clockText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                bottom -= clockText.Height() + 20;
++            }
++            if (bottom - height >= 10) {
++                CRect box(10, bottom - height, 10 + width, bottom);
+                 GradientFill(&mdc, &box);
+                 box.DeflateRect(10, 5);
+                 mdc.DrawText(m_strMessage, &box, DT_LEFT | DT_TOP | DT_END_ELLIPSIS | DT_NOPREFIX);
+@@ -1204,6 +1305,19 @@ void COSD::DrawWnd()
+         }
+     }
+ 
++    if (!m_strFileName.IsEmpty()) {
++        CRect textRect(0, 0, 0, 0);
++        mdc.DrawText(m_strFileName, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++        const int width = std::min(textRect.Width() + 20, canvas.Width() - 20);
++        const int height = textRect.Height() + 20;
++        if (width > 0 && height <= canvas.Height() - 20) {
++            CRect box(10, 10, 10 + width, 10 + height);
++            GradientFill(&mdc, &box);
++            box.DeflateRect(10, 5);
++            mdc.DrawText(m_strFileName, &box, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
++        }
++    }
++
+     if (!m_strTime.IsEmpty()) {
+         CRect textRect(0, 0, 0, 0);
+         mdc.DrawText(m_strTime, &textRect, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+@@ -1211,10 +1325,10 @@ void COSD::DrawWnd()
+         const int height = textRect.Height() + 20;
+         if (width <= canvas.Width() - 20 && height <= canvas.Height() - 20) {
+             int top = 10;
+-            if (m_nMessagePos == OSD_TOPLEFT && !m_strMessage.IsEmpty()) {
+-                CRect messageText(0, 0, 0, 0);
+-                mdc.DrawText(m_strMessage, &messageText, DT_CALCRECT | DT_NOPREFIX);
+-                top += messageText.Height() + 18;
++            if (!m_strFileName.IsEmpty()) {
++                CRect fileText(0, 0, 0, 0);
++                mdc.DrawText(m_strFileName, &fileText, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
++                top += fileText.Height() + 28;
+             }
+             if (top + height <= canvas.Height() - 10) {
+                 CRect box(10, top, 10 + width, top + height);
+diff --git a/src/mpc-hc/OSD.h b/src/mpc-hc/OSD.h
+index ce870b6..b2e6b64 100644
+--- a/src/mpc-hc/OSD.h
++++ b/src/mpc-hc/OSD.h
+@@ -119,6 +119,7 @@ class COSD : public CWnd
+     OSD_TYPE        m_OSDType = OSD_TYPE_NONE;
+ 
+     CString         m_strMessage;
++    CString         m_strFileName;
+     CString         m_strTime;
+     CString         m_strClock;
+     OSD_MESSAGEPOS     m_nMessagePos = OSD_NOMESSAGE;
+@@ -130,6 +131,7 @@ class COSD : public CWnd
+ 
+     CRect          m_MainWndRectCached;
+     CString        m_strMessageCached;
++    CString        m_strFileNameCached;
+     CString        m_strTimeCached;
+     CString        m_strClockCached;
+     OSD_MESSAGEPOS m_nMessagePosCached = OSD_NOMESSAGE;
+@@ -179,6 +181,8 @@ public:
+     void DisplayTime(CStringW strTime);
+ 
+     void ClearTime();
++    void DisplayFileName(CStringW strFileName);
++    void ClearFileName();
+     void DisplayClock(CStringW strClock);
+     void ClearClock();
+ 
+@@ -224,6 +228,7 @@ private:
+     void DrawRect(CRect& rect, CBrush* pBrush = nullptr, CPen* pPen = nullptr);
+     void InvalidateBitmapOSD();
+     void DrawMessage();
++    void DrawFileName();
+     void DrawTime();
+     void DrawClock();
+     void DrawDebug();
+@@ -231,6 +236,7 @@ private:
+     void Reset();
+ 
+     void DrawWnd();
++    void UpdateMadVRText();
+ 
+     void GradientFill(CDC* pDc, CRect* rc);
+     void SimpleFill(CDC* pDc, CRect* rc);
+diff --git a/src/mpc-hc/SettingsDefines.h b/src/mpc-hc/SettingsDefines.h
+index 2609853..732f574 100644
+--- a/src/mpc-hc/SettingsDefines.h
++++ b/src/mpc-hc/SettingsDefines.h
+@@ -52,6 +52,7 @@
+ #define IDS_RS_EVR_BUFFERS                  _T("EVRBuffers")
+ #define IDS_RS_SHOWOSD                      _T("ShowOSD")
+ #define IDS_RS_SHOW_CURRENT_TIME_OSD        _T("ShowCurrentTimeInOSD")
++#define IDS_RS_SHOW_FILENAME_OSD            _T("ShowFileNameInOSD")
+ #define IDS_RS_SHOW_CLOCK_OSD               _T("ShowClockInOSD")
+ #define IDS_RS_LANGUAGE                     _T("InterfaceLanguage")
+ #define IDS_RS_GLOBALMEDIA                  _T("UseGlobalMedia")
