@@ -8950,25 +8950,6 @@ void CMainFrame::OnPlayPlay()
             strPlay.Delete(i, strPlay.GetLength() - i);
         }
 
-        if (m_bFirstPlay && !s.bShowFileNameInOSD) {
-            if (GetPlaybackMode() == PM_FILE) {
-                if (!m_LastOpenBDPath.IsEmpty()) {
-                    strOSD.LoadString(IDS_PLAY_BD);
-                } else {
-                    strOSD = GetFileName();
-                    CPlaylistItem pli;
-                    if (!strOSD.IsEmpty() && (!m_wndPlaylistBar.GetCur(pli) || !pli.m_bYoutubeDL)) {
-                        strOSD.TrimRight('/');
-                        strOSD.Replace('\\', '/');
-                        strOSD = strOSD.Mid(strOSD.ReverseFind('/') + 1);
-                    }
-                    strOSD = GetOSDFileName(strOSD);
-                }
-            } else if (GetPlaybackMode() == PM_DVD) {
-                strOSD.LoadString(IDS_PLAY_DVD);
-            }
-        }
-
         if (strOSD.IsEmpty()) {
             strOSD = strPlay;
         }

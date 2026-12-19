@@ -649,13 +649,14 @@ POSITION CPlaylist::NextSmartShuffle()
         }
     }
 
-    // Prefer videos outside the most recently played 75% of the playlist.
+    // Prefer videos outside the most recently played 90% of unique videos.
     // A complete shuffle cycle still visits every unique video before repeating.
-    const size_t avoidCount = candidates.size() * 3 / 4;
-    const size_t recentCount = (std::min)(avoidCount, m_shuffleRecent.size());
+    const size_t avoidCount = candidates.size() * 9 / 10;
     std::set<std::wstring> blocked;
-    for (size_t i = m_shuffleRecent.size() - recentCount; i < m_shuffleRecent.size(); ++i) {
-        blocked.insert(m_shuffleRecent[i]);
+    for (auto it = m_shuffleRecent.rbegin(); it != m_shuffleRecent.rend() && blocked.size() < avoidCount; ++it) {
+        if (uniqueKeys.count(*it)) {
+            blocked.insert(*it);
+        }
     }
 
     std::shuffle(candidates.begin(), candidates.end(), m_shuffleRng);
