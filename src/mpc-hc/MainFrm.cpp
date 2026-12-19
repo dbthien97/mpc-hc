@@ -4104,6 +4104,8 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
     }
     m_wndPlaylistBar.MarkCurOpened();
 
+    UpdateOSDFileName();
+
     if (s.fKeepHistory && GetPlaybackMode() == PM_FILE && !m_fAudioOnly) {
         // File-specific zoom takes precedence over the previous video's zoom.
         m_ZoomX = m_ZoomY = 1.0;
@@ -7667,10 +7669,23 @@ void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)
 {
     const CAppSettings& s = AfxGetAppSettings();
     pCmdUI->Enable(s.fShowOSD && GetLoadState() != MLS::CLOSED);
+    pCmdUI->SetCheck(s.bShowFileNameInOSD);
 }
 
 void CMainFrame::OnViewOSDShowFileName()
 {
+    CAppSettings& s = AfxGetAppSettings();
+    s.bShowFileNameInOSD = !s.bShowFileNameInOSD;
+    UpdateOSDFileName();
+}
+
+void CMainFrame::UpdateOSDFileName()
+{
+    if (!AfxGetAppSettings().bShowFileNameInOSD || GetLoadState() == MLS::CLOSED) {
+        m_OSD.ClearFileName();
+        return;
+    }
+
     CString strOSD;
     switch (GetPlaybackMode()) {
         case PM_FILE:
@@ -7695,14 +7710,14 @@ void CMainFrame::OnViewOSDShowFileName()
             strOSD = GetCaptureTitle();
             break;
         case PM_DIGITAL_CAPTURE:
-            UpdateCurrentChannelInfo(true, false);
+            strOSD = GetCaptureTitle();
             break;
         default: // Shouldn't happen
             ASSERT(FALSE);
             return;
     }
     if (!strOSD.IsEmpty()) {
-        m_OSD.DisplayMessage(OSD_TOPLEFT, strOSD);
+        m_OSD.DisplayFileName(strOSD);
     }
 }
 
@@ -7972,6 +7987,7 @@ void CMainFrame::DisplayShuffleStatus() {
 void CMainFrame::OnPlaylistToggleVideoIndex() {
     CAppSettings& s = AfxGetAppSettings();
     s.bShowPlaylistIndexInOSD = !s.bShowPlaylistIndexInOSD;
+    UpdateOSDFileName();
     m_OSD.DisplayMessage(OSD_TOPLEFT, s.bShowPlaylistIndexInOSD ? L"Index: Yes" : L"Index: No", 2500);
 }
 
@@ -8934,7 +8950,7 @@ void CMainFrame::OnPlayPlay()
             strPlay.Delete(i, strPlay.GetLength() - i);
         }
 
-        if (m_bFirstPlay) {
+        if (m_bFirstPlay && !s.bShowFileNameInOSD) {
             if (GetPlaybackMode() == PM_FILE) {
                 if (!m_LastOpenBDPath.IsEmpty()) {
                     strOSD.LoadString(IDS_PLAY_BD);

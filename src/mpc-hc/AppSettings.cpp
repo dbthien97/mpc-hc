@@ -56,6 +56,7 @@ CAppSettings::CAppSettings()
     , fTrayIcon(false)
     , fShowOSD(true)
     , fShowCurrentTimeInOSD(false)
+    , bShowFileNameInOSD(false)
     , bShowClockInOSD(false)
     , nOSDTransparency(64)
     , nOSDBorder(1)
@@ -1118,6 +1119,7 @@ void CAppSettings::SaveSettings(bool write_full_history /* = false */)
 
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, fShowOSD);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, fShowCurrentTimeInOSD);
+    pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_FILENAME_OSD, bShowFileNameInOSD);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, bShowClockInOSD);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, nOSDTransparency);
     pApp->WriteProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_BORDER, nOSDBorder);
@@ -2132,6 +2134,7 @@ void CAppSettings::LoadSettings()
 
     fShowOSD              = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOWOSD, TRUE);
     fShowCurrentTimeInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CURRENT_TIME_OSD, FALSE);
+    bShowFileNameInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_FILENAME_OSD, FALSE);
     bShowClockInOSD = !!pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_SHOW_CLOCK_OSD, FALSE);
 
     nOSDTransparency      = pApp->GetProfileInt(IDS_R_SETTINGS, IDS_RS_OSD_TRANSPARENCY, 64);

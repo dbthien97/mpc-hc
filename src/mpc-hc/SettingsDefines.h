@@ -52,6 +52,7 @@
 #define IDS_RS_EVR_BUFFERS                  _T("EVRBuffers")
 #define IDS_RS_SHOWOSD                      _T("ShowOSD")
 #define IDS_RS_SHOW_CURRENT_TIME_OSD        _T("ShowCurrentTimeInOSD")
+#define IDS_RS_SHOW_FILENAME_OSD            _T("ShowFileNameInOSD")
 #define IDS_RS_SHOW_CLOCK_OSD               _T("ShowClockInOSD")
 #define IDS_RS_LANGUAGE                     _T("InterfaceLanguage")
 #define IDS_RS_GLOBALMEDIA                  _T("UseGlobalMedia")

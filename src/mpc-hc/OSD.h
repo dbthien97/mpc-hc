@@ -119,6 +119,7 @@ class COSD : public CWnd
     OSD_TYPE        m_OSDType = OSD_TYPE_NONE;
 
     CString         m_strMessage;
+    CString         m_strFileName;
     CString         m_strTime;
     CString         m_strClock;
     OSD_MESSAGEPOS     m_nMessagePos = OSD_NOMESSAGE;
@@ -130,6 +131,7 @@ class COSD : public CWnd
 
     CRect          m_MainWndRectCached;
     CString        m_strMessageCached;
+    CString        m_strFileNameCached;
     CString        m_strTimeCached;
     CString        m_strClockCached;
     OSD_MESSAGEPOS m_nMessagePosCached = OSD_NOMESSAGE;
@@ -179,6 +181,8 @@ public:
     void DisplayTime(CStringW strTime);
 
     void ClearTime();
+    void DisplayFileName(CStringW strFileName);
+    void ClearFileName();
     void DisplayClock(CStringW strClock);
     void ClearClock();
 
@@ -224,6 +228,7 @@ private:
     void DrawRect(CRect& rect, CBrush* pBrush = nullptr, CPen* pPen = nullptr);
     void InvalidateBitmapOSD();
     void DrawMessage();
+    void DrawFileName();
     void DrawTime();
     void DrawClock();
     void DrawDebug();
@@ -231,6 +236,7 @@ private:
     void Reset();
 
     void DrawWnd();
+    void UpdateMadVRText();
 
     void GradientFill(CDC* pDc, CRect* rc);
     void SimpleFill(CDC* pDc, CRect* rc);

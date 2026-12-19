@@ -1117,6 +1117,7 @@ public:
     void UpdateOSDClock();
     afx_msg void OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI);
     afx_msg void OnViewOSDShowFileName();
+    void UpdateOSDFileName();
     afx_msg void OnD3DFullscreenToggle();
     afx_msg void OnGotoSubtitle(UINT nID);
     afx_msg void OnSubresyncShiftSub(UINT nID);
