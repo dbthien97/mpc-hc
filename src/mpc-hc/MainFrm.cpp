@@ -4829,6 +4829,7 @@ LRESULT CMainFrame::OnMPCVRSwitchFullscreen(WPARAM wParam, LPARAM lParam)
             m_wndPlaylistBar.SetHiddenDueToFullscreen(false);
         }
     }
+    RestorePersistentOSD();
 
     return 0;
 }
@@ -7665,6 +7666,25 @@ void CMainFrame::OnViewOSDToggleClock()
     }
 }
 
+void CMainFrame::RestorePersistentOSD()
+{
+    if (GetLoadState() != MLS::LOADED || !AfxGetAppSettings().fShowOSD) {
+        return;
+    }
+    UpdateOSDFileName();
+    OnTimer(TIMER_STREAMPOSPOLLER2);
+    UpdateOSDClock();
+}
+
+void CMainFrame::OnPlaylistOrderChanged()
+{
+    const auto& s = AfxGetAppSettings();
+    if (s.fShowOSD && s.bShowFileNameInOSD && s.bShowPlaylistIndexInOSD
+            && GetLoadState() == MLS::LOADED && GetPlaybackMode() == PM_FILE) {
+        UpdateOSDFileName();
+    }
+}
+
 void CMainFrame::OnUpdateViewOSDShowFileName(CCmdUI* pCmdUI)
 {
     const CAppSettings& s = AfxGetAppSettings();
@@ -7681,7 +7701,7 @@ void CMainFrame::OnViewOSDShowFileName()
 
 void CMainFrame::UpdateOSDFileName()
 {
-    if (!AfxGetAppSettings().bShowFileNameInOSD || GetLoadState() == MLS::CLOSED) {
+    if (!AfxGetAppSettings().bShowFileNameInOSD || GetLoadState() != MLS::LOADED) {
         m_OSD.ClearFileName();
         return;
     }
@@ -7718,6 +7738,8 @@ void CMainFrame::UpdateOSDFileName()
     }
     if (!strOSD.IsEmpty()) {
         m_OSD.DisplayFileName(strOSD);
+    } else {
+        m_OSD.ClearFileName();
     }
 }
 
@@ -10792,7 +10814,9 @@ void CMainFrame::OnNavigateSkipFile(UINT nID)
             }
         } else {
             if (nID == ID_NAVIGATE_SKIPBACKFILE) {
-                m_wndPlaylistBar.SetPrev();
+                if (!m_wndPlaylistBar.SetPrev() && m_wndPlaylistBar.m_pl.IsShuffleEnabled()) {
+                    return; // No older Shuffle entry; keep the current playback position.
+                }
             } else if (nID == ID_NAVIGATE_SKIPFORWARDFILE) {
                 m_wndPlaylistBar.SetNext();
             }
@@ -10860,17 +10884,18 @@ void CMainFrame::OnPlaylistGotoFile()
 
     auto dlg = std::make_unique<CGoToFileDlg>([this](unsigned int index) {
         const INT_PTR count = m_wndPlaylistBar.GetCount();
-        if (count == 0) {
+        const auto loadState = GetLoadState();
+        if (count == 0 || loadState == MLS::LOADING || loadState == MLS::CLOSING || IsD3DFullScreenMode()) {
             return false;
         }
 
         const int target = index == 0 || index > count
             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
-        if (target == m_wndPlaylistBar.GetSelIdx()) {
-            m_wndPlaylistBar.SetSelIdx(target);
+        const bool alreadyOpen = loadState == MLS::LOADED && target == m_wndPlaylistBar.GetSelIdx();
+        m_wndPlaylistBar.SetSelIdx(target);
+        if (alreadyOpen) {
             return false;
         }
-        m_wndPlaylistBar.SetSelIdx(target);
         if (m_wndPlaylistBar.GetSelIdx() != target) {
             return false;
         }
@@ -11292,7 +11317,7 @@ void CMainFrame::OnFavoritesQuickAddFavorite()
             CAppSettings& s = AfxGetAppSettings();
             CAtlList<CString> favorites;
             s.GetFav(FAV_FILE, favorites);
-            bool removed = false;
+            POSITION matchingFavorite = nullptr;
             for (POSITION pos = favorites.GetHeadPosition(); pos;) {
                 POSITION entryPos = pos;
                 const CString entry = favorites.GetNext(pos);
@@ -11323,11 +11348,18 @@ void CMainFrame::OnFavoritesQuickAddFavorite()
                     sameFile = normalizedCurrent.CompareNoCase(favoritePath) == 0;
                 }
                 if (sameFile) {
-                    favorites.RemoveAt(entryPos);
-                    removed = true;
+                    if (matchingFavorite) {
+                        // Multiple bookmarks for one file can have different names or positions.
+                        CString message = L"Multiple favorites for this file. Use Organize Favorites.";
+                        SendStatusMessage(message, 3000);
+                        m_OSD.DisplayMessage(OSD_TOPLEFT, message, 3000);
+                        return;
+                    }
+                    matchingFavorite = entryPos;
                 }
             }
-            if (removed) {
+            if (matchingFavorite) {
+                favorites.RemoveAt(matchingFavorite);
                 s.SetFav(FAV_FILE, favorites);
                 CString message(StrRes(IDS_FILE_FAV_REMOVED));
                 SendStatusMessage(message, 3000);
@@ -12270,6 +12302,7 @@ void CMainFrame::ToggleFullscreen(bool fToNearest, bool fSwitchScreenResWhenHasT
             m_OSD.Start(m_pOSDWnd);
             OSDBarSetPos();
         }
+        RestorePersistentOSD();
     }
 
     if (m_fFullScreen) {
@@ -12328,6 +12361,7 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
             }
             MoveVideoWindow();
             RecalcLayout();
+            RestorePersistentOSD();
         } else {
             // Set the fullscreen display mode
             if (s.autoChangeFSMode.bEnabled && fSwitchScreenResWhenHasTo) {
@@ -12355,6 +12389,7 @@ void CMainFrame::ToggleD3DFullscreen(bool fSwitchScreenResWhenHasTo)
                 }
             }
 
+            RestorePersistentOSD();
             m_eventc.FireEvent(MpcEvent::SWITCHED_TO_FULLSCREEN_D3D);
         }
     } else {
