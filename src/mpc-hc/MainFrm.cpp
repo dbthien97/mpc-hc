@@ -10799,6 +10799,10 @@ void CMainFrame::OnNavigateSkipFile(UINT nID)
         if (m_wndPlaylistBar.GetCount() == 1 || CanSkipFromClosedFile()) {
             CAppSettings& s = AfxGetAppSettings();
             if (GetPlaybackMode() == PM_ANALOG_CAPTURE || !s.fUseSearchInFolder) {
+                if (nID == ID_NAVIGATE_SKIPBACKFILE && GetPlaybackMode() == PM_FILE
+                        && m_wndPlaylistBar.m_pl.IsShuffleEnabled()) {
+                    return; // A single-entry Shuffle playlist has no previous file.
+                }
                 SendMessage(WM_COMMAND, ID_PLAY_STOP); // do not remove this, unless you want a circular call with OnPlayPlay()
                 SendMessage(WM_COMMAND, ID_PLAY_PLAY);
             } else {
@@ -11293,6 +11297,12 @@ void CMainFrame::AddFavorite(bool fDisplayMessage, bool fShowDialog)
 
 void CMainFrame::OnFavoritesAdd()
 {
+    if (m_wndFavoriteOrganizeDialog.IsWindowVisible()) {
+        // Editing the stored favorites would reload the organizer and discard its pending changes.
+        m_wndFavoriteOrganizeDialog.SetForegroundWindow();
+        return;
+    }
+
     AddFavorite();
 }
 
@@ -11303,6 +11313,12 @@ void CMainFrame::OnUpdateFavoritesAdd(CCmdUI* pCmdUI)
 
 void CMainFrame::OnFavoritesQuickAddFavorite()
 {
+    if (m_wndFavoriteOrganizeDialog.IsWindowVisible()) {
+        // Editing the stored favorites would reload the organizer and discard its pending changes.
+        m_wndFavoriteOrganizeDialog.SetForegroundWindow();
+        return;
+    }
+
     if (GetPlaybackMode() == PM_FILE) {
         CString currentPath = m_wndPlaylistBar.GetCurFileName(true);
         if (currentPath.IsEmpty() && m_pFSF) {
