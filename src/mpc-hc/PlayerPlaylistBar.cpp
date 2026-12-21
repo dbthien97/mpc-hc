@@ -1224,6 +1224,7 @@ void CPlayerPlaylistBar::SetupList()
         m_list.SetItemText(i, COL_TIME, pli.GetLabel(1));
         m_pl.GetNext(pos);
     }
+    m_pMainFrame->OnPlaylistOrderChanged();
 }
 
 void CPlayerPlaylistBar::UpdateList()
@@ -1675,6 +1676,9 @@ bool CPlayerPlaylistBar::DeleteFileInPlaylist(POSITION pos, bool recycle)
         m_pl.RemoveAt(pos);
         m_list.DeleteItem(listPos);
         m_list.RedrawItems(listPos, m_list.GetItemCount() - 1);
+        if (!isplaying) {
+            m_pMainFrame->OnPlaylistOrderChanged();
+        }
         SavePlaylist();
     } else {
         ASSERT(false);
@@ -1912,6 +1916,7 @@ void CPlayerPlaylistBar::OnLvnKeyDown(NMHDR* pNMHDR, LRESULT* pResult)
         }
         m_pl.RemoveAt(remplpos);
         m_list.DeleteItem(selected);
+        m_pMainFrame->OnPlaylistOrderChanged();
 
         if (m_list.GetItemCount() > 0) {
             if (selected < m_list.GetItemCount()) {
@@ -2322,6 +2327,7 @@ void CPlayerPlaylistBar::DropItemOnList()
     }
 
     ResizeListColumn();
+    m_pMainFrame->OnPlaylistOrderChanged();
 }
 
 BOOL CPlayerPlaylistBar::OnToolTipNotify(UINT id, NMHDR* pNMHDR, LRESULT* pResult)
@@ -2485,6 +2491,7 @@ void CPlayerPlaylistBar::OnContextMenu(CWnd* /*pWnd*/, CPoint point)
                 m_pMainFrame->SendMessage(WM_COMMAND, ID_FILE_CLOSEMEDIA);
             }
             m_list.DeleteItem(lvhti.iItem);
+            m_pMainFrame->OnPlaylistOrderChanged();
             SavePlaylist(true);
             break;
         case M_RECYCLE:
