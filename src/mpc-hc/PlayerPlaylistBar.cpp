@@ -1948,7 +1948,7 @@ void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
 
     if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0) {
         POSITION pos = FindPos(lpnmlv->iItem);
-        if (m_pMainFrame->GetPlaybackMode() == PM_FILE && pos == m_pl.GetPos()) {
+        if (m_pMainFrame->GetPlaybackMode() == PM_FILE && m_pl.IsOpened(pos)) {
             // If the file is already playing, reset position
             CAppSettings& s = AfxGetAppSettings();
             s.MRU.UpdateCurrentFilePosition(0LL, true);
@@ -2045,7 +2045,7 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
         ASSERT(false);
         return;
     }
-    bool itemPlaying = pos == m_pl.GetPos();
+    bool itemPlaying = m_pl.IsOpened(pos);
     bool itemSelected = !!m_list.GetItemState(nItem, LVIS_SELECTED);
     CPlaylistItem& pli = m_pl.GetAt(pos);
 

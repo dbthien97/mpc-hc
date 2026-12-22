@@ -4093,17 +4093,19 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
         m_wndCaptureBar.m_capdlg.SetAudioInput(pDeviceData->ainput);
     }
 
-    // current playlist item was loaded successfully
-    m_wndPlaylistBar.SetCurValid(true);
-    m_wndPlaylistBar.SetSelIdx(m_wndPlaylistBar.GetSelIdx());
-
-    // set item duration in the playlist
-    // TODO: GetDuration() should be refactored out of this place, to some aggregating class
-    REFERENCE_TIME rtDur = 0;
-    if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
-        m_wndPlaylistBar.SetCurTime(rtDur);
+    // Resolve the item requested by this graph, even if the playlist changed while loading.
+    auto& playlist = m_wndPlaylistBar.m_pl;
+    POSITION opened = playlist.FindById(m_lastOMD->playlistItemId);
+    if (opened) {
+        playlist.SetPos(opened);
+        m_wndPlaylistBar.SetCurValid(true);
+        m_wndPlaylistBar.SetSelIdx(m_wndPlaylistBar.GetSelIdx());
+        REFERENCE_TIME rtDur = 0;
+        if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
+            m_wndPlaylistBar.SetCurTime(rtDur);
+        }
+        m_wndPlaylistBar.MarkCurOpened();
     }
-    m_wndPlaylistBar.MarkCurOpened();
 
     UpdateOSDFileName();
 
@@ -4249,7 +4251,7 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
     m_bSettingUpMenus = false;
 
     if (m_pGoToFileDlg) {
-        m_pGoToFileDlg->FinishNavigation(true);
+        m_pGoToFileDlg->FinishNavigation(opened != nullptr);
     }
     DisableUnopenWhenExhausted();
 
@@ -4351,6 +4353,10 @@ LRESULT CMainFrame::OnOpenMediaFailed(WPARAM wParam, LPARAM lParam)
 
 void CMainFrame::OnFilePostClosemedia(bool bNextIsQueued/* = false*/)
 {
+    m_wndPlaylistBar.m_pl.ClearOpened();
+    if (m_wndPlaylistBar.GetSafeHwnd()) {
+        m_wndPlaylistBar.RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
+    }
     SetPlaybackMode(PM_NONE);
     SetLoadState(MLS::CLOSED);
 
@@ -8337,12 +8343,22 @@ void CMainFrame::OnViewModifySize(UINT nID) {
     MoveWindow(newRect);
 }
 
+void CMainFrame::ResetVideoFrameZoom()
+{
+    auto& s = AfxGetAppSettings();
+    if ((m_ZoomX != 1.0 || m_ZoomY != 1.0) && GetLoadState() == MLS::LOADED
+            && GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
+        s.MRU.UpdateCurrentPanScanZoom(1.0, 1.0);
+    }
+    m_ZoomX = m_ZoomY = 1.0;
+    m_PosX = m_PosY = 0.5;
+    MoveVideoWindow();
+}
+
 void CMainFrame::OnViewDefaultVideoFrame(UINT nID)
 {
     AfxGetAppSettings().iDefaultVideoSize = nID - ID_VIEW_VF_HALF;
-    m_ZoomX = m_ZoomY = 1;
-    m_PosX = m_PosY = 0.5;
-    MoveVideoWindow();
+    ResetVideoFrameZoom();
 }
 
 void CMainFrame::OnUpdateViewDefaultVideoFrame(CCmdUI* pCmdUI)
@@ -8389,9 +8405,7 @@ void CMainFrame::OnViewSwitchVideoFrame()
             break;
     }
     s.iDefaultVideoSize = vs;
-    m_ZoomX = m_ZoomY = 1;
-    m_PosX = m_PosY = 0.5;
-    MoveVideoWindow();
+    ResetVideoFrameZoom();
 }
 
 void CMainFrame::OnViewCompMonDeskARDiff()
@@ -10896,9 +10910,9 @@ void CMainFrame::OnPlaylistGotoFile()
 
         const int target = index == 0 || index > count
             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
-        const bool alreadyOpen = loadState == MLS::LOADED && target == m_wndPlaylistBar.GetSelIdx();
         m_wndPlaylistBar.SetSelIdx(target, false);
-        if (alreadyOpen) {
+        auto& playlist = m_wndPlaylistBar.m_pl;
+        if (loadState == MLS::LOADED && playlist.IsOpened(playlist.GetPos())) {
             return false;
         }
         if (m_wndPlaylistBar.GetSelIdx() != target) {
@@ -19220,6 +19234,10 @@ void CMainFrame::OpenMedia(CAutoPtr<OpenMediaData> pOMD)
         }
     }
 
+    auto& playlist = m_wndPlaylistBar.m_pl;
+    if (POSITION pos = playlist.GetPos()) {
+        pOMD->playlistItemId = playlist.GetAt(pos).m_id;
+    }
     CloseMediaBeforeOpen();
 
     // if the file is on some removable drive and that drive is missing,
@@ -19466,6 +19484,9 @@ void CMainFrame::CloseMedia(bool bNextIsQueued/* = false*/, bool bPendingFileDel
     if (GetLoadState() == MLS::LOADING) {
         TRACE(_T("Media is still loading. Aborting graph.\n"));
 
+        if (m_pGoToFileDlg) {
+            m_pGoToFileDlg->FinishNavigation(false);
+        }
         // tell OpenMediaPrivate() that we want to abort
         m_fOpeningAborted = true;
 

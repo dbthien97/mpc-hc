@@ -97,7 +97,7 @@ enum {
 class OpenMediaData
 {
 public:
-    //  OpenMediaData() {}
+    std::optional<UINT> playlistItemId;
     virtual ~OpenMediaData() {} // one virtual funct is needed to enable rtti
     CString title;
     CAtlList<CString> subs;
@@ -1016,6 +1016,7 @@ public:
     afx_msg void OnViewZoomAutoFit();
     afx_msg void OnViewZoomAutoFitLarger();
     afx_msg void OnViewModifySize(UINT nID);
+    void ResetVideoFrameZoom();
     afx_msg void OnViewDefaultVideoFrame(UINT nID);
     afx_msg void OnUpdateViewDefaultVideoFrame(CCmdUI* pCmdUI);
     afx_msg void OnViewSwitchVideoFrame();

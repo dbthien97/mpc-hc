@@ -250,6 +250,7 @@ CPlaylist::~CPlaylist()
 bool CPlaylist::RemoveAll()
 {
     const bool bWasPlaying = (m_pos != nullptr);
+    ClearOpened();
     __super::RemoveAll();
     m_pos = nullptr;
     m_posHeadShuffle = m_posTailShuffle = nullptr;
@@ -278,6 +279,9 @@ bool CPlaylist::RemoveAt(POSITION pos)
                 GetAt(pli.m_posNextShuffle).m_posPrevShuffle = pli.m_posPrevShuffle;
             }
             m_nShuffledListSize--;
+        }
+        if (IsOpened(pos)) {
+            ClearOpened();
         }
         // Actually remove the item
         __super::RemoveAt(pos);
@@ -378,9 +382,25 @@ void CPlaylist::SetPos(POSITION pos)
     m_pos = pos;
 }
 
+POSITION CPlaylist::FindById(const std::optional<UINT>& id) const
+{
+    if (id) {
+        for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
+            if (GetAt(p).m_id == *id) {
+                return p;
+            }
+        }
+    }
+    return nullptr;
+}
+
 void CPlaylist::RecordOpened()
 {
-    if (m_bShuffle && m_pos) {
+    if (!m_pos) {
+        return;
+    }
+    m_openedId = GetAt(m_pos).m_id;
+    if (m_bShuffle) {
         RecordShuffle(m_pos);
     }
 }
@@ -449,8 +469,10 @@ void CPlaylist::SetShuffle(bool bEnable)
         m_shuffleHistory.clear();
         m_shuffleHistoryCursor = 0;
     }
-    if (bEnable && m_pos && GetAt(m_pos).m_bEverOpened) {
-        RecordShuffle(m_pos);
+    if (changed && bEnable) {
+        if (POSITION opened = FindById(m_openedId)) {
+            RecordShuffle(opened);
+        }
     }
 
     // Retain MPC-HC's private shuffle links for compatibility, while never
@@ -797,9 +819,7 @@ void CPlaylist::LoadShuffleHistory(LPCTSTR path)
         m_shuffleHistory.swap(history);
         m_shuffleHistoryCursor = m_shuffleHistory.empty() ? 0 :
             (std::min)(restoredCursor, m_shuffleHistory.size() - 1);
-        if (m_pos && GetAt(m_pos).m_bEverOpened) {
-            RecordShuffle(m_pos);
-        }
+
     } catch (CException* e) {
         e->Delete();
     }

@@ -1171,7 +1171,9 @@ void COSD::HideMessage(bool hide)
     if (hide) {
         ClearMessage(true);
     } else {
-        if (m_pMFVMB) {
+        if (m_pMVTO) {
+            UpdateMadVRText();
+        } else if (m_pVMB || m_pMFVMB) {
             InvalidateBitmapOSD();
         } else {
             if (!m_strMessage.IsEmpty()) {

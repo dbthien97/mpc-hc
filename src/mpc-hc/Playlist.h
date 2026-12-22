@@ -23,6 +23,7 @@
 
 #include <afxcoll.h>
 #include <random>
+#include <optional>
 #include <set>
 #include <deque>
 #include <string>
@@ -82,6 +83,7 @@ class CPlaylist : protected CAtlList<CPlaylistItem>
 {
 protected:
     POSITION m_pos;
+    std::optional<UINT> m_openedId;
     bool m_bShuffle;
     bool m_bUnopenOnly;
     POSITION m_posHeadShuffle;
@@ -131,6 +133,9 @@ public:
     POSITION GetPos() const;
     void SetPos(POSITION pos);
     void RecordOpened();
+    POSITION FindById(const std::optional<UINT>& id) const;
+    bool IsOpened(POSITION pos) const { return pos && m_openedId == GetAt(pos).m_id; }
+    void ClearOpened() { m_openedId.reset(); }
 
     POSITION GetShuffleAwareHeadPosition();
     POSITION GetShuffleAwareTailPosition();
