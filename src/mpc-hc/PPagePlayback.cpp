@@ -129,7 +129,7 @@ BOOL CPPagePlayback::OnInitDialog()
     m_nVolumeStep = s.nVolumeStep;
     m_VolumeStepCtrl.SetRange32(1, 25);
     m_nVolumeBoostStep = s.nVolumeBoostStep;
-    m_VolumeBoostStepCtrl.SetRange32(1, 25);
+    m_VolumeBoostStepCtrl.SetRange32(1, 100);
     m_nSpeedStep = s.nSpeedStep;
     m_SpeedStepCtrl.SetPos32(m_nSpeedStep);
     m_SpeedStepCtrl.SetRange32(0, 75);

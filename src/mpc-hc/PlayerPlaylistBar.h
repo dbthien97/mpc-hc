@@ -141,7 +141,7 @@ public:
     INT_PTR GetCount() const;
     int GetValidCount() const;
     int GetSelIdx() const;
-    void SetSelIdx(int i);
+    void SetSelIdx(int i, bool selectInList = true);
     bool IsAtEnd();
     bool GetCur(CPlaylistItem& pli, bool check_fns = false) const;
     CString GetCurFileName(bool use_ydl_source = false);
