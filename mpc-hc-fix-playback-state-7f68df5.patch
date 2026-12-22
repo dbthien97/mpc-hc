@@ -1,0 +1,288 @@
+diff --git a/src/mpc-hc/MainFrm.cpp b/src/mpc-hc/MainFrm.cpp
+index 24f3ddc..b562cc8 100644
+--- a/src/mpc-hc/MainFrm.cpp
++++ b/src/mpc-hc/MainFrm.cpp
+@@ -4093,17 +4093,19 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+         m_wndCaptureBar.m_capdlg.SetAudioInput(pDeviceData->ainput);
+     }
+ 
+-    // current playlist item was loaded successfully
+-    m_wndPlaylistBar.SetCurValid(true);
+-    m_wndPlaylistBar.SetSelIdx(m_wndPlaylistBar.GetSelIdx());
+-
+-    // set item duration in the playlist
+-    // TODO: GetDuration() should be refactored out of this place, to some aggregating class
+-    REFERENCE_TIME rtDur = 0;
+-    if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
+-        m_wndPlaylistBar.SetCurTime(rtDur);
+-    }
+-    m_wndPlaylistBar.MarkCurOpened();
++    // Resolve the item requested by this graph, even if the playlist changed while loading.
++    auto& playlist = m_wndPlaylistBar.m_pl;
++    POSITION opened = playlist.FindById(m_lastOMD->playlistItemId);
++    if (opened) {
++        playlist.SetPos(opened);
++        m_wndPlaylistBar.SetCurValid(true);
++        m_wndPlaylistBar.SetSelIdx(m_wndPlaylistBar.GetSelIdx());
++        REFERENCE_TIME rtDur = 0;
++        if (m_pMS && m_pMS->GetDuration(&rtDur) == S_OK) {
++            m_wndPlaylistBar.SetCurTime(rtDur);
++        }
++        m_wndPlaylistBar.MarkCurOpened();
++    }
+ 
+     UpdateOSDFileName();
+ 
+@@ -4249,7 +4251,7 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
+     m_bSettingUpMenus = false;
+ 
+     if (m_pGoToFileDlg) {
+-        m_pGoToFileDlg->FinishNavigation(true);
++        m_pGoToFileDlg->FinishNavigation(opened != nullptr);
+     }
+     DisableUnopenWhenExhausted();
+ 
+@@ -4351,6 +4353,10 @@ LRESULT CMainFrame::OnOpenMediaFailed(WPARAM wParam, LPARAM lParam)
+ 
+ void CMainFrame::OnFilePostClosemedia(bool bNextIsQueued/* = false*/)
+ {
++    m_wndPlaylistBar.m_pl.ClearOpened();
++    if (m_wndPlaylistBar.GetSafeHwnd()) {
++        m_wndPlaylistBar.RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
++    }
+     SetPlaybackMode(PM_NONE);
+     SetLoadState(MLS::CLOSED);
+ 
+@@ -8337,14 +8343,24 @@ void CMainFrame::OnViewModifySize(UINT nID) {
+     MoveWindow(newRect);
+ }
+ 
+-void CMainFrame::OnViewDefaultVideoFrame(UINT nID)
++void CMainFrame::ResetVideoFrameZoom()
+ {
+-    AfxGetAppSettings().iDefaultVideoSize = nID - ID_VIEW_VF_HALF;
+-    m_ZoomX = m_ZoomY = 1;
++    auto& s = AfxGetAppSettings();
++    if ((m_ZoomX != 1.0 || m_ZoomY != 1.0) && GetLoadState() == MLS::LOADED
++            && GetPlaybackMode() == PM_FILE && !m_fAudioOnly && s.fKeepHistory) {
++        s.MRU.UpdateCurrentPanScanZoom(1.0, 1.0);
++    }
++    m_ZoomX = m_ZoomY = 1.0;
+     m_PosX = m_PosY = 0.5;
+     MoveVideoWindow();
+ }
+ 
++void CMainFrame::OnViewDefaultVideoFrame(UINT nID)
++{
++    AfxGetAppSettings().iDefaultVideoSize = nID - ID_VIEW_VF_HALF;
++    ResetVideoFrameZoom();
++}
++
+ void CMainFrame::OnUpdateViewDefaultVideoFrame(CCmdUI* pCmdUI)
+ {
+     const CAppSettings& s = AfxGetAppSettings();
+@@ -8389,9 +8405,7 @@ void CMainFrame::OnViewSwitchVideoFrame()
+             break;
+     }
+     s.iDefaultVideoSize = vs;
+-    m_ZoomX = m_ZoomY = 1;
+-    m_PosX = m_PosY = 0.5;
+-    MoveVideoWindow();
++    ResetVideoFrameZoom();
+ }
+ 
+ void CMainFrame::OnViewCompMonDeskARDiff()
+@@ -10896,9 +10910,9 @@ void CMainFrame::OnPlaylistGotoFile()
+ 
+         const int target = index == 0 || index > count
+             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
+-        const bool alreadyOpen = loadState == MLS::LOADED && target == m_wndPlaylistBar.GetSelIdx();
+         m_wndPlaylistBar.SetSelIdx(target, false);
+-        if (alreadyOpen) {
++        auto& playlist = m_wndPlaylistBar.m_pl;
++        if (loadState == MLS::LOADED && playlist.IsOpened(playlist.GetPos())) {
+             return false;
+         }
+         if (m_wndPlaylistBar.GetSelIdx() != target) {
+@@ -19220,6 +19234,10 @@ void CMainFrame::OpenMedia(CAutoPtr<OpenMediaData> pOMD)
+         }
+     }
+ 
++    auto& playlist = m_wndPlaylistBar.m_pl;
++    if (POSITION pos = playlist.GetPos()) {
++        pOMD->playlistItemId = playlist.GetAt(pos).m_id;
++    }
+     CloseMediaBeforeOpen();
+ 
+     // if the file is on some removable drive and that drive is missing,
+@@ -19466,6 +19484,9 @@ void CMainFrame::CloseMedia(bool bNextIsQueued/* = false*/, bool bPendingFileDel
+     if (GetLoadState() == MLS::LOADING) {
+         TRACE(_T("Media is still loading. Aborting graph.\n"));
+ 
++        if (m_pGoToFileDlg) {
++            m_pGoToFileDlg->FinishNavigation(false);
++        }
+         // tell OpenMediaPrivate() that we want to abort
+         m_fOpeningAborted = true;
+ 
+diff --git a/src/mpc-hc/MainFrm.h b/src/mpc-hc/MainFrm.h
+index e82b87e..4e09d39 100644
+--- a/src/mpc-hc/MainFrm.h
++++ b/src/mpc-hc/MainFrm.h
+@@ -97,7 +97,7 @@ enum {
+ class OpenMediaData
+ {
+ public:
+-    //  OpenMediaData() {}
++    std::optional<UINT> playlistItemId;
+     virtual ~OpenMediaData() {} // one virtual funct is needed to enable rtti
+     CString title;
+     CAtlList<CString> subs;
+@@ -1016,6 +1016,7 @@ public:
+     afx_msg void OnViewZoomAutoFit();
+     afx_msg void OnViewZoomAutoFitLarger();
+     afx_msg void OnViewModifySize(UINT nID);
++    void ResetVideoFrameZoom();
+     afx_msg void OnViewDefaultVideoFrame(UINT nID);
+     afx_msg void OnUpdateViewDefaultVideoFrame(CCmdUI* pCmdUI);
+     afx_msg void OnViewSwitchVideoFrame();
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index d957bdc..eea150c 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -1171,7 +1171,9 @@ void COSD::HideMessage(bool hide)
+     if (hide) {
+         ClearMessage(true);
+     } else {
+-        if (m_pMFVMB) {
++        if (m_pMVTO) {
++            UpdateMadVRText();
++        } else if (m_pVMB || m_pMFVMB) {
+             InvalidateBitmapOSD();
+         } else {
+             if (!m_strMessage.IsEmpty()) {
+diff --git a/src/mpc-hc/PlayerPlaylistBar.cpp b/src/mpc-hc/PlayerPlaylistBar.cpp
+index 37d2f79..48aa138 100644
+--- a/src/mpc-hc/PlayerPlaylistBar.cpp
++++ b/src/mpc-hc/PlayerPlaylistBar.cpp
+@@ -1948,7 +1948,7 @@ void CPlayerPlaylistBar::OnNMDblclkList(NMHDR* pNMHDR, LRESULT* pResult)
+ 
+     if (lpnmlv->iItem >= 0 && lpnmlv->iSubItem >= 0) {
+         POSITION pos = FindPos(lpnmlv->iItem);
+-        if (m_pMainFrame->GetPlaybackMode() == PM_FILE && pos == m_pl.GetPos()) {
++        if (m_pMainFrame->GetPlaybackMode() == PM_FILE && m_pl.IsOpened(pos)) {
+             // If the file is already playing, reset position
+             CAppSettings& s = AfxGetAppSettings();
+             s.MRU.UpdateCurrentFilePosition(0LL, true);
+@@ -2045,7 +2045,7 @@ void CPlayerPlaylistBar::OnDrawItem(int nIDCtl, LPDRAWITEMSTRUCT lpDrawItemStruc
+         ASSERT(false);
+         return;
+     }
+-    bool itemPlaying = pos == m_pl.GetPos();
++    bool itemPlaying = m_pl.IsOpened(pos);
+     bool itemSelected = !!m_list.GetItemState(nItem, LVIS_SELECTED);
+     CPlaylistItem& pli = m_pl.GetAt(pos);
+ 
+diff --git a/src/mpc-hc/Playlist.cpp b/src/mpc-hc/Playlist.cpp
+index 381b0aa..7cd055e 100644
+--- a/src/mpc-hc/Playlist.cpp
++++ b/src/mpc-hc/Playlist.cpp
+@@ -250,6 +250,7 @@ CPlaylist::~CPlaylist()
+ bool CPlaylist::RemoveAll()
+ {
+     const bool bWasPlaying = (m_pos != nullptr);
++    ClearOpened();
+     __super::RemoveAll();
+     m_pos = nullptr;
+     m_posHeadShuffle = m_posTailShuffle = nullptr;
+@@ -279,6 +280,9 @@ bool CPlaylist::RemoveAt(POSITION pos)
+             }
+             m_nShuffledListSize--;
+         }
++        if (IsOpened(pos)) {
++            ClearOpened();
++        }
+         // Actually remove the item
+         __super::RemoveAt(pos);
+         // Check if it was the currently playing item
+@@ -378,9 +382,25 @@ void CPlaylist::SetPos(POSITION pos)
+     m_pos = pos;
+ }
+ 
++POSITION CPlaylist::FindById(const std::optional<UINT>& id) const
++{
++    if (id) {
++        for (POSITION p = GetHeadPosition(); p; GetNext(p)) {
++            if (GetAt(p).m_id == *id) {
++                return p;
++            }
++        }
++    }
++    return nullptr;
++}
++
+ void CPlaylist::RecordOpened()
+ {
+-    if (m_bShuffle && m_pos) {
++    if (!m_pos) {
++        return;
++    }
++    m_openedId = GetAt(m_pos).m_id;
++    if (m_bShuffle) {
+         RecordShuffle(m_pos);
+     }
+ }
+@@ -449,8 +469,10 @@ void CPlaylist::SetShuffle(bool bEnable)
+         m_shuffleHistory.clear();
+         m_shuffleHistoryCursor = 0;
+     }
+-    if (bEnable && m_pos && GetAt(m_pos).m_bEverOpened) {
+-        RecordShuffle(m_pos);
++    if (changed && bEnable) {
++        if (POSITION opened = FindById(m_openedId)) {
++            RecordShuffle(opened);
++        }
+     }
+ 
+     // Retain MPC-HC's private shuffle links for compatibility, while never
+@@ -797,9 +819,7 @@ void CPlaylist::LoadShuffleHistory(LPCTSTR path)
+         m_shuffleHistory.swap(history);
+         m_shuffleHistoryCursor = m_shuffleHistory.empty() ? 0 :
+             (std::min)(restoredCursor, m_shuffleHistory.size() - 1);
+-        if (m_pos && GetAt(m_pos).m_bEverOpened) {
+-            RecordShuffle(m_pos);
+-        }
++
+     } catch (CException* e) {
+         e->Delete();
+     }
+diff --git a/src/mpc-hc/Playlist.h b/src/mpc-hc/Playlist.h
+index c5f6a28..e082181 100644
+--- a/src/mpc-hc/Playlist.h
++++ b/src/mpc-hc/Playlist.h
+@@ -23,6 +23,7 @@
+ 
+ #include <afxcoll.h>
+ #include <random>
++#include <optional>
+ #include <set>
+ #include <deque>
+ #include <string>
+@@ -82,6 +83,7 @@ class CPlaylist : protected CAtlList<CPlaylistItem>
+ {
+ protected:
+     POSITION m_pos;
++    std::optional<UINT> m_openedId;
+     bool m_bShuffle;
+     bool m_bUnopenOnly;
+     POSITION m_posHeadShuffle;
+@@ -131,6 +133,9 @@ public:
+     POSITION GetPos() const;
+     void SetPos(POSITION pos);
+     void RecordOpened();
++    POSITION FindById(const std::optional<UINT>& id) const;
++    bool IsOpened(POSITION pos) const { return pos && m_openedId == GetAt(pos).m_id; }
++    void ClearOpened() { m_openedId.reset(); }
+ 
+     POSITION GetShuffleAwareHeadPosition();
+     POSITION GetShuffleAwareTailPosition();
