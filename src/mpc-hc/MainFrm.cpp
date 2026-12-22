@@ -4095,6 +4095,7 @@ LRESULT CMainFrame::OnFilePostOpenmedia(WPARAM wParam, LPARAM lParam)
 
     // current playlist item was loaded successfully
     m_wndPlaylistBar.SetCurValid(true);
+    m_wndPlaylistBar.SetSelIdx(m_wndPlaylistBar.GetSelIdx());
 
     // set item duration in the playlist
     // TODO: GetDuration() should be refactored out of this place, to some aggregating class
@@ -10896,7 +10897,7 @@ void CMainFrame::OnPlaylistGotoFile()
         const int target = index == 0 || index > count
             ? static_cast<int>(count - 1) : static_cast<int>(index - 1);
         const bool alreadyOpen = loadState == MLS::LOADED && target == m_wndPlaylistBar.GetSelIdx();
-        m_wndPlaylistBar.SetSelIdx(target);
+        m_wndPlaylistBar.SetSelIdx(target, false);
         if (alreadyOpen) {
             return false;
         }

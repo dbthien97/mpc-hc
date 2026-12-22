@@ -915,7 +915,7 @@ bool COSD::CanShowMessage() {
 }
 
 void COSD::UpdateMadVRText() {
-    if (!m_pMVTO || m_nMessagePos != OSD_NOMESSAGE) {
+    if (!m_pMVTO) {
         return;
     }
     CString text(m_strFileName);
@@ -924,6 +924,12 @@ void COSD::UpdateMadVRText() {
             text += _T("\n");
         }
         text += m_strTime;
+    }
+    if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+        if (!text.IsEmpty()) {
+            text += _T("\n");
+        }
+        text += m_strMessage;
     }
     if (text.IsEmpty()) {
         m_pMVTO->OsdClearMessage();
@@ -1118,7 +1124,7 @@ void COSD::DisplayMessage(
         if (nDuration != -1) {
             StartTimer(nDuration);
         }
-        m_pMVTO->OsdDisplayMessage(strMsg, nDuration);
+        UpdateMadVRText();
     } else if (m_pWnd) {
         if (bPeriodicallyDisplayed && !m_bPeriodicallyDisplayed && m_bTimerStarted) {
             return;

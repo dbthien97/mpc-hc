@@ -1290,13 +1290,15 @@ int CPlayerPlaylistBar::GetSelIdx() const
     return FindItem(m_pl.GetPos());
 }
 
-void CPlayerPlaylistBar::SetSelIdx(int i)
+void CPlayerPlaylistBar::SetSelIdx(int i, bool selectInList)
 {
     POSITION pos = FindPos(i);
     if (pos) {
         m_pl.SetPos(pos);
-        m_list.SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
-        EnsureVisible(pos);
+        if (selectInList) {
+            m_list.SetItemState(i, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+            EnsureVisible(pos);
+        }
     }
 }
 
@@ -1532,6 +1534,7 @@ void CPlayerPlaylistBar::SetCurTime(REFERENCE_TIME rt)
 void CPlayerPlaylistBar::MarkCurOpened()
 {
     POSITION pos = m_pl.GetPos();
+    m_pl.RecordOpened();
     if (pos && !m_pl.GetAt(pos).m_bEverOpened) {
         m_pl.GetAt(pos).m_bEverOpened = true;
         SavePlaylist(true);

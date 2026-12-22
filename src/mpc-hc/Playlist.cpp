@@ -376,8 +376,12 @@ POSITION CPlaylist::GetPos() const
 void CPlaylist::SetPos(POSITION pos)
 {
     m_pos = pos;
-    if (m_bShuffle && pos) {
-        RecordShuffle(pos);
+}
+
+void CPlaylist::RecordOpened()
+{
+    if (m_bShuffle && m_pos) {
+        RecordShuffle(m_pos);
     }
 }
 
@@ -445,7 +449,7 @@ void CPlaylist::SetShuffle(bool bEnable)
         m_shuffleHistory.clear();
         m_shuffleHistoryCursor = 0;
     }
-    if (bEnable && m_pos) {
+    if (bEnable && m_pos && GetAt(m_pos).m_bEverOpened) {
         RecordShuffle(m_pos);
     }
 
@@ -793,7 +797,7 @@ void CPlaylist::LoadShuffleHistory(LPCTSTR path)
         m_shuffleHistory.swap(history);
         m_shuffleHistoryCursor = m_shuffleHistory.empty() ? 0 :
             (std::min)(restoredCursor, m_shuffleHistory.size() - 1);
-        if (m_pos) {
+        if (m_pos && GetAt(m_pos).m_bEverOpened) {
             RecordShuffle(m_pos);
         }
     } catch (CException* e) {

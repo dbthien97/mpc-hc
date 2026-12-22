@@ -130,6 +130,7 @@ public:
 
     POSITION GetPos() const;
     void SetPos(POSITION pos);
+    void RecordOpened();
 
     POSITION GetShuffleAwareHeadPosition();
     POSITION GetShuffleAwareTailPosition();
