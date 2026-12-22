@@ -2,14 +2,15 @@ name: Auto-dispatch MPC-HC OSD x64
 run-name: Dispatch MPC-HC OSD x64 for ${{ github.sha }}
 
 on:
-  push:
+  pull_request:
+    types: [closed]
     branches: [osd]
 
 permissions: {}
 
 jobs:
   dispatch:
-    if: ${{ !github.event.deleted }}
+    if: ${{ github.event.pull_request.merged == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
