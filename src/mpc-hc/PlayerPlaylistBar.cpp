@@ -808,7 +808,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
     CString str;
     CAtlMap<int, CPlaylistItem> pli;
     std::vector<int> idx;
-    std::set<int> openedFields;
 
     CWebTextFile f(CTextFile::UTF8);
     f.SetFallbackEncoding(CTextFile::ANSI);
@@ -851,7 +850,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
                 }
             } else if (key == _T("opened")) {
                 pli[i].m_bEverOpened = _ttoi(value) != 0;
-                openedFields.insert(i);
             } else if (key == _T("video")) {
                 while (pli[i].m_fns.GetCount() < 2) {
                     pli[i].m_fns.AddTail(_T(""));
@@ -893,10 +891,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
 
     std::sort(idx.begin(), idx.end());
     for (int i : idx) {
-        if (!openedFields.count(i)) {
-            // Older playlists have no opened field. Their saved duration is the only available hint.
-            pli[i].m_bEverOpened = pli[i].m_duration > 0;
-        }
         if (pli[i].m_fns.GetCount() > 0) m_pl.AddTail(pli[i]);
     }
     return !pli.IsEmpty();

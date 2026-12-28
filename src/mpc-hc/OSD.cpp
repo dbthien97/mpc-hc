@@ -925,6 +925,12 @@ void COSD::UpdateMadVRText() {
         }
         text += m_strTime;
     }
+    if (!m_strClock.IsEmpty()) {
+        if (!text.IsEmpty()) {
+            text += _T("\n");
+        }
+        text += m_strClock;
+    }
     if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
         if (!text.IsEmpty()) {
             text += _T("\n");
@@ -1024,6 +1030,11 @@ void COSD::DisplayClock(CStringW strClock) {
     if (!m_bShowMessage || NeedsHiding() || m_strClock == strClock) {
         return;
     }
+    if (m_pMVTO) {
+        m_strClock = strClock;
+        UpdateMadVRText();
+        return;
+    }
     const CAppSettings& s = AfxGetAppSettings();
     if (!m_FontSize) {
         m_FontSize = s.nOSDSize;
@@ -1051,7 +1062,9 @@ void COSD::ClearClock() {
         return;
     }
     m_strClock.Empty();
-    if (m_pVMB || m_pMFVMB) {
+    if (m_pMVTO) {
+        UpdateMadVRText();
+    } else if (m_pVMB || m_pMFVMB) {
         InvalidateBitmapOSD();
     } else if (m_OSDType == OSD_TYPE_GDI) {
         DrawWnd();
