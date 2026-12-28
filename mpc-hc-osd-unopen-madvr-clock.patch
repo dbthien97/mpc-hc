@@ -1,0 +1,71 @@
+diff --git a/src/mpc-hc/OSD.cpp b/src/mpc-hc/OSD.cpp
+index eea150c..e821275 100644
+--- a/src/mpc-hc/OSD.cpp
++++ b/src/mpc-hc/OSD.cpp
+@@ -925,6 +925,12 @@ void COSD::UpdateMadVRText() {
+         }
+         text += m_strTime;
+     }
++    if (!m_strClock.IsEmpty()) {
++        if (!text.IsEmpty()) {
++            text += _T("\n");
++        }
++        text += m_strClock;
++    }
+     if (m_nMessagePos != OSD_NOMESSAGE && !m_strMessage.IsEmpty()) {
+         if (!text.IsEmpty()) {
+             text += _T("\n");
+@@ -1024,6 +1030,11 @@ void COSD::DisplayClock(CStringW strClock) {
+     if (!m_bShowMessage || NeedsHiding() || m_strClock == strClock) {
+         return;
+     }
++    if (m_pMVTO) {
++        m_strClock = strClock;
++        UpdateMadVRText();
++        return;
++    }
+     const CAppSettings& s = AfxGetAppSettings();
+     if (!m_FontSize) {
+         m_FontSize = s.nOSDSize;
+@@ -1051,7 +1062,9 @@ void COSD::ClearClock() {
+         return;
+     }
+     m_strClock.Empty();
+-    if (m_pVMB || m_pMFVMB) {
++    if (m_pMVTO) {
++        UpdateMadVRText();
++    } else if (m_pVMB || m_pMFVMB) {
+         InvalidateBitmapOSD();
+     } else if (m_OSDType == OSD_TYPE_GDI) {
+         DrawWnd();
+diff --git a/src/mpc-hc/PlayerPlaylistBar.cpp b/src/mpc-hc/PlayerPlaylistBar.cpp
+index 48aa138..3b662c6 100644
+--- a/src/mpc-hc/PlayerPlaylistBar.cpp
++++ b/src/mpc-hc/PlayerPlaylistBar.cpp
+@@ -808,7 +808,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+     CString str;
+     CAtlMap<int, CPlaylistItem> pli;
+     std::vector<int> idx;
+-    std::set<int> openedFields;
+ 
+     CWebTextFile f(CTextFile::UTF8);
+     f.SetFallbackEncoding(CTextFile::ANSI);
+@@ -851,7 +850,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+                 }
+             } else if (key == _T("opened")) {
+                 pli[i].m_bEverOpened = _ttoi(value) != 0;
+-                openedFields.insert(i);
+             } else if (key == _T("video")) {
+                 while (pli[i].m_fns.GetCount() < 2) {
+                     pli[i].m_fns.AddTail(_T(""));
+@@ -893,10 +891,6 @@ bool CPlayerPlaylistBar::ParseMPCPlayList(CString fn)
+ 
+     std::sort(idx.begin(), idx.end());
+     for (int i : idx) {
+-        if (!openedFields.count(i)) {
+-            // Older playlists have no opened field. Their saved duration is the only available hint.
+-            pli[i].m_bEverOpened = pli[i].m_duration > 0;
+-        }
+         if (pli[i].m_fns.GetCount() > 0) m_pl.AddTail(pli[i]);
+     }
+     return !pli.IsEmpty();
